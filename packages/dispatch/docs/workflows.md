@@ -1,6 +1,6 @@
 # Workflows and boundaries
 
-Agent Dispatcher lets a conversational coordinator send bounded work to subscription-backed coding agents. The coordinator gathers context, decides what to delegate, reviews the result and continues the conversation. The worker service supplies durable execution, routing and artifacts; it does not run an always-thinking supervisor.
+HiveMind Dispatch lets a conversational coordinator send bounded work to subscription-backed coding agents. The coordinator gathers context, decides what to delegate, reviews the result and continues the conversation. The worker service supplies durable execution, routing and artifacts; it does not run an always-thinking supervisor.
 
 ## Useful requests
 

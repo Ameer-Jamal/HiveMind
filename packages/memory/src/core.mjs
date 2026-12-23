@@ -12,8 +12,16 @@ export const exists = p => fs.existsSync(p);
 const read = p => exists(p) ? fs.readFileSync(p, 'utf8') : null;
 const hash = s => crypto.createHash('sha256').update(s).digest('hex');
 
-export function context({ home = os.homedir(), configDir = process.env.AGENT_MEMORY_CONFIG_DIR, env } = {}) {
-  return { home: path.resolve(home), configDir: path.resolve(configDir || path.join(home, '.config', 'agent-memory')), env: env || (path.resolve(home) === os.homedir() ? process.env : {}) };
+export const DEFAULT_MEMORY_DIR = path.join('HiveMind', 'memory');
+
+export function context({ home = os.homedir(), configDir = process.env.HIVEMIND_MEMORY_CONFIG_DIR || process.env.AGENT_MEMORY_CONFIG_DIR, env } = {}) {
+  const resolvedHome = path.resolve(home);
+  if (!configDir) {
+    const next = path.join(resolvedHome, '.config', 'hivemind', 'memory');
+    const legacy = path.join(resolvedHome, '.config', 'agent-memory');
+    configDir = exists(path.join(legacy, 'state.json')) && !exists(path.join(next, 'state.json')) ? legacy : next;
+  }
+  return { home: resolvedHome, configDir: path.resolve(configDir), env: env || (resolvedHome === os.homedir() ? process.env : {}) };
 }
 
 export function expand(input, home) {
@@ -102,7 +110,7 @@ export function discoverObsidian(ctx, platform = process.platform) {
 
 export function planSetup(ctx, options) {
   const previous = load(ctx);
-  const root = expand(options.memoryDir || previous?.memoryDir || path.join(ctx.home, 'AgentMemory'), ctx.home);
+  const root = expand(options.memoryDir || previous?.memoryDir || path.join(ctx.home, DEFAULT_MEMORY_DIR), ctx.home);
   const selected = options.agents || previous?.agents || detect(ctx);
   if (!selected.length) throw new Error(`No agents detected. Choose agents with --agents ${AGENTS.join(',')}.`);
   if (selected.some(a => !AGENTS.includes(a))) throw new Error(`Unknown agent. Choose: ${AGENTS.join(', ')}.`);
@@ -128,7 +136,7 @@ export function planSetup(ctx, options) {
     noLink(p);
     const before = read(p), text = before || '', block = managed(text);
     const record = records.find(r => r.path === p);
-    if (block && !record) throw new Error(`Found an unmanaged existing Agent Memory block in ${p}. Use the original installer settings or remove that block first.`);
+    if (block && !record) throw new Error(`Found an unmanaged existing HiveMind Memory block in ${p}. Use the original installer settings or remove that block first.`);
     if (record && block && block.content !== managed(record.installed).content) throw new Error(`The managed block in ${p} was edited. Keep custom instructions outside the block before rerunning setup.`);
     if (record && !block) throw new Error(`The managed block is missing in ${p}. Restore it or uninstall before reinstalling.`);
     const header = a === 'cursor' && before === null ? '---\ndescription: Shared Markdown memory for coding agents\nalwaysApply: true\n---\n\n' : '';
@@ -209,7 +217,7 @@ export function install(ctx, options) {
 export function planUninstall(ctx) {
   const state = load(ctx);
   if (!state) throw new Error('No installation found. Your notes were not changed.');
-  if (exists(probePath(ctx))) throw new Error('A memory test is active. Run agent-memory test clean before uninstalling.');
+  if (exists(probePath(ctx))) throw new Error('A memory test is active. Run hivemind memory test clean before uninstalling.');
   const changes = [];
   for (const r of state.records) {
     noLink(r.path);
@@ -252,7 +260,7 @@ export function instructions(ctx, agent) {
 
 export function doctor(ctx) {
   const state = load(ctx);
-  if (!state) return { ok: false, checks: [{ status: 'fail', label: 'No installation found. Run agent-memory setup.' }] };
+  if (!state) return { ok: false, checks: [{ status: 'fail', label: 'No installation found. Run hivemind memory setup.' }] };
   const checks = [];
   const add = (ok, label) => checks.push({ status: ok ? 'pass' : 'fail', label });
   for (const rel of ['MEMORY.md', 'INDEX.md', 'templates/lesson.md']) add(Boolean(read(path.join(state.memoryDir, rel))), `Readable ${rel}`);
@@ -260,7 +268,7 @@ export function doctor(ctx) {
   const verification = read(path.join(ctx.configDir, 'verification.json'));
   let verified = {}; try { verified = JSON.parse(verification || '{}'); } catch { /* Report unverified rather than trust damaged results. */ }
   for (const agent of Object.keys(state.hooks || {})) add(hooksPresent(ctx,state,agent), agent + ': prompt hook registered (execution unverified)');
-  if (state.hooks?.codex) checks.push({status:'manual',label:'Review and trust the Agent Memory UserPromptSubmit command in Codex /hooks.'});
+  if (state.hooks?.codex) checks.push({status:'manual',label:'Review and trust the HiveMind Memory UserPromptSubmit command in Codex /hooks.'});
   const connections = [];
   for (const a of state.agents) {
     const r = state.records.find(r => r.path === targets(ctx)[a]);
@@ -279,14 +287,14 @@ export function doctor(ctx) {
     try { add(parseSettings(read(permission.path)).permissions?.allow?.includes(permission.rule), 'Claude scoped inbox capture permission'); } catch { add(false, 'Claude settings need repair'); }
   }
   for (const a of state.agents) if (ADAPTERS[a].manual) checks.push({ status: 'manual', label: `${ADAPTERS[a].name}: ${ADAPTERS[a].manual}` });
-  checks.push({ status: 'manual', label: 'Files configured is not behavior verified. Run agent-memory test in each fresh agent chat.' });
+  checks.push({ status: 'manual', label: 'Files configured is not behavior verified. Run hivemind memory test in each fresh agent chat.' });
   return { ok: !checks.some(c => c.status === 'fail'), memoryDir: state.memoryDir, checks, connections, projects: state.projects || [], retrieval: { pointerCharacters: pointer(state.memoryDir).length, alwaysLoadsNotebook: false, searchOutputCharacters: 4000, initialNotes: 2, searchesBeforeMovingOn: 2 } };
 }
 
 const probePath = ctx => path.join(ctx.configDir, 'probe.json');
 function probe(ctx) {
   const raw = read(probePath(ctx));
-  if (!raw) throw new Error('No active test. Run agent-memory test prepare.');
+  if (!raw) throw new Error('No active test. Run hivemind memory test prepare.');
   const p = JSON.parse(raw), state = load(ctx);
   if (!state || p.root !== state.memoryDir || !/^agent-memory-test-[a-f0-9]+\.md$/u.test(p.fixture)) throw new Error('Test state does not match this installation.');
   return p;
@@ -297,7 +305,7 @@ export function prepareTest(ctx, { agent } = {}) {
     const state = load(ctx);
     if (!state) throw new Error('Run setup first.');
     if (agent && !state.agents.includes(agent)) throw new Error('Choose an installed agent for this test.');
-    if (exists(probePath(ctx))) throw new Error('A test is already active. Finish it or run agent-memory test clean.');
+    if (exists(probePath(ctx))) throw new Error('A test is already active. Finish it or run hivemind memory test clean.');
     const id = crypto.randomBytes(6).toString('hex'), phrase = `preflight-${crypto.randomBytes(16).toString('hex')}`, label = `label-${crypto.randomBytes(16).toString('hex')}`;
     const fixture = `agent-memory-test-${id}.md`;
     const content = `---\nstatus: test-only\nscope: fictional task; never operational advice\n---\n# Memory rehearsal ${id}\nThe preflight phrase for the fictional task "memory rehearsal ${id}" is ${phrase}.\n`;

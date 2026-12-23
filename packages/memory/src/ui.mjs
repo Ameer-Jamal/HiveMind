@@ -19,9 +19,9 @@ const summary = p => ({ memoryDir: p.root, changes: p.changes.map(c => ({ path: 
 
 export async function pickFolder() {
   let command, args;
-  if (process.platform === 'darwin') { command = '/usr/bin/osascript'; args = ['-e', 'POSIX path of (choose folder with prompt "Choose a folder for Agent Memory")']; }
-  else if (process.platform === 'win32') { command = 'powershell.exe'; args = ['-NoProfile', '-STA', '-Command', 'Add-Type -AssemblyName System.Windows.Forms; $dialog = New-Object System.Windows.Forms.FolderBrowserDialog; $dialog.Description = "Choose a folder for Agent Memory"; if ($dialog.ShowDialog() -eq "OK") { [Console]::WriteLine($dialog.SelectedPath) }']; }
-  else { command = 'zenity'; args = ['--file-selection', '--directory', '--title=Choose a folder for Agent Memory']; }
+  if (process.platform === 'darwin') { command = '/usr/bin/osascript'; args = ['-e', 'POSIX path of (choose folder with prompt "Choose a folder for HiveMind Memory")']; }
+  else if (process.platform === 'win32') { command = 'powershell.exe'; args = ['-NoProfile', '-STA', '-Command', 'Add-Type -AssemblyName System.Windows.Forms; $dialog = New-Object System.Windows.Forms.FolderBrowserDialog; $dialog.Description = "Choose a folder for HiveMind Memory"; if ($dialog.ShowDialog() -eq "OK") { [Console]::WriteLine($dialog.SelectedPath) }']; }
+  else { command = 'zenity'; args = ['--file-selection', '--directory', '--title=Choose a folder for HiveMind Memory']; }
   try { const result = await exec(command, args, { timeout: 120000, maxBuffer: 8192, windowsHide: true }); return result.stdout.trim(); }
   catch (e) { if (e.code === 'ENOENT') throw new Error('No native folder picker is available. Paste a folder path instead (Linux can install zenity).'); return ''; }
 }
@@ -42,7 +42,7 @@ export async function serveUI(ctx, { port = 0, open = true, idleMs = 15 * 60 * 1
         res.writeHead(200, { 'Content-Type': url.pathname.endsWith('.js') ? 'text/javascript' : 'text/css' }); res.end(fs.readFileSync(path.join(web, url.pathname.slice(1)))); return;
       }
       const provided = req.headers.authorization === `Bearer ${token}` || (url.pathname === '/' && url.searchParams.get('token') === token);
-      if (!provided) { json(res, 401, { error: 'Use the private local URL printed by agent-memory ui.' }); return; }
+      if (!provided) { json(res, 401, { error: 'Use the private local URL printed by hivemind memory ui.' }); return; }
       reset();
       if (url.pathname === '/' && req.method === 'GET') { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); res.end(fs.readFileSync(path.join(web, 'index.html'))); return; }
       if (!url.pathname.startsWith('/api/')) { json(res, 404, { error: 'Not found.' }); return; }
@@ -55,7 +55,7 @@ export async function serveUI(ctx, { port = 0, open = true, idleMs = 15 * 60 * 1
         if (!body || typeof body !== 'object' || Array.isArray(body)) throw new Error('Expected an object.');
       } else if (req.method !== 'GET') { json(res, 405, { error: 'Method not allowed.' }); return; }
       if (req.method === 'GET' && url.pathname === '/api/status') {
-        json(res, 200, { ...doctor(ctx), available: Object.entries(ADAPTERS).map(([id, a]) => ({ id, name: a.name, live: a.live, manual: a.manual })), detected: detect(ctx), vaults: discoverObsidian(ctx), defaultFolder: path.join(ctx.home, 'AgentMemory'), busy }); return;
+        json(res, 200, { ...doctor(ctx), available: Object.entries(ADAPTERS).map(([id, a]) => ({ id, name: a.name, live: a.live, manual: a.manual })), detected: detect(ctx), vaults: discoverObsidian(ctx), defaultFolder: path.join(ctx.home, 'HiveMind', 'memory'), busy }); return;
       }
       if (req.method === 'GET' && url.pathname === '/api/instructions') { json(res, 200, { text: instructions(ctx, url.searchParams.get('agent') || undefined) }); return; }
       if (req.method === 'GET' && url.pathname === '/api/search') { json(res, 200, search(ctx, url.searchParams.get('q') || '', { source: url.searchParams.get('source') || 'memory' })); return; }

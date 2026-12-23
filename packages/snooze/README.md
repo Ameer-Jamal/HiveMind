@@ -1,15 +1,15 @@
 <p align="center">
-  <img src="docs/assets/overview.svg" alt="Snooze MCP: schedule a check, let the worker wait, wake your agent when ready" width="100%">
+  <img src="docs/assets/overview.svg" alt="HiveMind Snooze: schedule a check, let the worker wait, wake your agent when ready" width="100%">
 </p>
 
 <p align="center">
-  <a href="https://github.com/Ameer-Jamal/snooze-mcp/actions/workflows/ci.yml"><img src="https://github.com/Ameer-Jamal/snooze-mcp/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href="https://github.com/Ameer-Jamal/snooze-mcp/releases"><img src="https://img.shields.io/github/v/release/Ameer-Jamal/snooze-mcp?include_prereleases&amp;color=739f93" alt="Release"></a>
+  <a href="https://github.com/Ameer-Jamal/HiveMind/actions/workflows/ci.yml"><img src="https://github.com/Ameer-Jamal/HiveMind/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/Ameer-Jamal/HiveMind/releases"><img src="https://img.shields.io/github/v/release/Ameer-Jamal/snooze-mcp?include_prereleases&amp;color=739f93" alt="Release"></a>
   <img src="https://img.shields.io/badge/Python-3.11%2B-739f93" alt="Python 3.11 or newer">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-739f93" alt="MIT license"></a>
 </p>
 
-# Snooze MCP
+# HiveMind Snooze
 
 **Let the job run. Let the agent rest.**
 
@@ -22,7 +22,7 @@ completes, fails, or expires.
 
 [Get started](#get-started) · [Examples](docs/examples.md) ·
 [Tools and CLI](docs/reference.md) · [Troubleshooting](docs/troubleshooting.md) ·
-[Releases](https://github.com/Ameer-Jamal/snooze-mcp/releases)
+[Releases](https://github.com/Ameer-Jamal/HiveMind/releases)
 
 ## Why use it?
 
@@ -53,14 +53,13 @@ no separate model API key.
 Use a dedicated environment in a stable location:
 
 ```sh
-git clone https://github.com/Ameer-Jamal/snooze-mcp.git
-cd snooze-mcp
-git checkout v0.1.0
-python3 -m venv .venv
-.venv/bin/python -m pip install .
+git clone https://github.com/Ameer-Jamal/HiveMind.git
+cd HiveMind
+bin/hivemind install
+bin/hivemind snooze --help
 ```
 
-Or download a wheel from [GitHub Releases](https://github.com/Ameer-Jamal/snooze-mcp/releases)
+Or download a wheel from [GitHub Releases](https://github.com/Ameer-Jamal/HiveMind/releases)
 and install it into your environment with `python -m pip install /path/to/file.whl`.
 Distribution is through GitHub; a PyPI package is not required.
 

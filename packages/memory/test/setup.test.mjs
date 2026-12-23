@@ -61,7 +61,7 @@ test('guided rerun keeps separate memory and notes folders while adding agents i
   assert.equal(fs.readFileSync(path.join(memoryDir, 'MEMORY.md'), 'utf8'), originalPolicy);
   for (const agent of state.agents) assert.ok(fs.readFileSync(targets(ctx)[agent], 'utf8').includes(memoryDir.replaceAll('\\', '/')));
   assert.equal(search(ctx, 'externalneedle', { source: 'notes' }).hits[0].path, 'reference.md');
-  assert.equal(fs.existsSync(path.join(home, 'AgentMemory')), false);
+  assert.equal(fs.existsSync(path.join(home, 'HiveMind', 'memory')), false);
   assert.equal(fs.existsSync(path.join(home, '.codex', 'AGENTS.md')), false);
   assert.equal(fs.existsSync(path.join(home, '.config', 'opencode', 'AGENTS.md')), false);
   const explicit = run(['y'], ['--agents', 'codex', '--memory-dir', memoryDir, '--notes-dir', notesDir]);
@@ -74,12 +74,12 @@ test('guided rerun keeps separate memory and notes folders while adding agents i
   assert.equal(fs.readFileSync(path.join(ctx.configDir, 'state.json'), 'utf8'), unchangedState);
 });
 
-test('guided first install still defaults to AgentMemory with no optional notes folder', t => {
+test('guided first install still defaults to HiveMind/memory with no optional notes folder', t => {
   const { home, ctx, run } = fixture(t);
   const result = run(['', 'codex', '', 'y']);
   assert.equal(result.status, 0, result.stderr);
-  assert.ok(result.stdout.includes(`Where should your memory live? [${path.join(home, 'AgentMemory')}]`));
-  assert.equal(load(ctx).memoryDir, path.join(home, 'AgentMemory'));
+  assert.ok(result.stdout.includes(`Where should your memory live? [${path.join(home, 'HiveMind', 'memory')}]`));
+  assert.equal(load(ctx).memoryDir, path.join(home, 'HiveMind', 'memory'));
   assert.equal(load(ctx).notesDir, undefined);
 });
 

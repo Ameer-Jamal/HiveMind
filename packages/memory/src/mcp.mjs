@@ -28,7 +28,7 @@ const safe = action => async args => {
 
 function catalog(ctx) {
   const state = load(ctx);
-  if (!state) throw new Error('Run agent-memory setup first.');
+  if (!state) throw new Error('Run hivemind memory setup first.');
   noLink(state.memoryDir);
   let partial = false;
   const files = ['topics', 'inbox'].flatMap(dir => {
@@ -176,11 +176,11 @@ export function createMemoryTools(ctx, { allowWrite = false, now = Date.now } = 
 }
 
 export function createMemoryServer(ctx, options) {
-  const server = new McpServer({ name: 'agent-memory', version: VERSION }, { instructions: 'Use bounded search/read on useful leads, not a startup preload. Explicit memory_remember uses preview then save/reuse. Capture verified fixes or user corrections, not routine status. No tool trains a model or scans chat history. Never claim a note saved without a saved result.' });
+  const server = new McpServer({ name: 'hivemind-memory', version: VERSION }, { instructions: 'Use bounded search/read on useful leads, not a startup preload. Explicit memory_remember uses preview then save/reuse. Capture verified fixes or user corrections, not routine status. No tool trains a model or scans chat history. Never claim a note saved without a saved result.' });
   for (const [name, { run, ...config }] of Object.entries(createMemoryTools(ctx, options))) server.registerTool(name, config, safe(run));
   return server;
 }
 
 export function startMemoryMcp(ctx = context(), options = {}) {
-  return serveStdio(() => createMemoryServer(ctx, options), { onerror: () => console.error('Agent Memory MCP transport error; check your client configuration.') });
+  return serveStdio(() => createMemoryServer(ctx, options), { onerror: () => console.error('HiveMind Memory MCP transport error; check your client configuration.') });
 }

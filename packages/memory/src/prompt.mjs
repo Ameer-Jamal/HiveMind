@@ -20,8 +20,8 @@ async function capture(ctx, text) {
     return 'Automatic capture deferred. Review related notes with memory_remember before saving.';
   const result = await tool.run({ review_id: preview.review_id, decision: 'save_new' });
   return result.saved
-    ? 'Agent Memory saved this user-stated preference in ' + result.path + '. Do not save it again.'
-    : 'Agent Memory found an existing note.';
+    ? 'HiveMind Memory saved this user-stated preference in ' + result.path + '. Do not save it again.'
+    : 'HiveMind Memory found an existing note.';
 }
 
 export async function onPrompt(ctx, agent, input) {
@@ -46,7 +46,7 @@ export async function onPrompt(ctx, agent, input) {
     try {
       context = await capture(ctx, request[1].trim());
     } catch {
-      context = 'Agent Memory could not confirm capture. Check memory before retrying.';
+      context = 'HiveMind Memory could not confirm capture. Check memory before retrying.';
     }
   } else if (agent !== 'cursor') context = hookContext(ctx, prompt);
   if (

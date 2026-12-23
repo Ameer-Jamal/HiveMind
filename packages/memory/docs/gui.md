@@ -1,10 +1,10 @@
 # Graphical setup
 
 ```sh
-agent-memory ui
+hivemind memory ui
 ```
 
-A temporary setup app opens in your default browser. It runs only on this computer. No cloud account, Obsidian plugin, or background memory service is required. Prefer the terminal? `agent-memory setup` remains available.
+A temporary setup app opens in your default browser. It runs only on this computer. No cloud account, Obsidian plugin, or background memory service is required. Prefer the terminal? `hivemind memory setup` remains available.
 
 ## What you can do
 
@@ -25,8 +25,8 @@ The folder picker uses the platform's normal folder dialog on macOS and Windows.
 The server binds to 127.0.0.1 on a random port. The printed private URL contains a per-run token. Keep it private; it authorizes local setup APIs for that session. Unexpected Host/Origin headers are rejected, APIs require authorization, and responses are not cached. The app closes after 15 idle minutes. Ctrl+C stops it immediately.
 
 ```sh
-agent-memory ui --no-open
-agent-memory ui --port 54321
+hivemind memory ui --no-open
+hivemind memory ui --port 54321
 ```
 
 Do not publish or tunnel the local URL. The browser app is for setup and inspection, not a network-accessible knowledge service. Ordinary search, preview, and maintenance make no model calls. Automatic verification requires an explicit opt-in and uses the selected agent's provider account.

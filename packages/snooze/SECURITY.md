@@ -29,7 +29,7 @@ permissions remain controlled by the client; Snooze does not bypass them.
 ## Reporting a vulnerability
 
 Use the repository's **Security → Report a vulnerability** option when available:
-[private vulnerability reporting](https://github.com/Ameer-Jamal/snooze-mcp/security/advisories/new).
+[private vulnerability reporting](https://github.com/Ameer-Jamal/HiveMind/security/advisories/new).
 Include affected versions, a minimal reproduction, and expected impact. Do not
 include credentials, databases, or private chat content. Do not post an exploit
 or secrets in a public issue. If private reporting is unavailable, open a minimal

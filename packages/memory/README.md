@@ -1,15 +1,15 @@
 <p align="center">
-  <img src="docs/assets/overview.svg" alt="Agent Memory: one shared Markdown notebook connecting eight coding agents through small, bounded lookups" width="100%">
+  <img src="docs/assets/overview.svg" alt="HiveMind Memory: one shared Markdown notebook connecting eight coding agents through small, bounded lookups" width="100%">
 </p>
 
 <p align="center">
-  <a href="https://github.com/Ameer-Jamal/agent-memory/actions/workflows/ci.yml"><img src="https://github.com/Ameer-Jamal/agent-memory/actions/workflows/ci.yml/badge.svg" alt="Tests"></a>
+  <a href="https://github.com/Ameer-Jamal/HiveMind/actions/workflows/ci.yml"><img src="https://github.com/Ameer-Jamal/HiveMind/actions/workflows/ci.yml/badge.svg" alt="Tests"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-5c9778" alt="MIT license"></a>
   <img src="https://img.shields.io/badge/Node.js-22%2B-5c9778" alt="Node.js 22 or newer">
   <img src="https://img.shields.io/badge/MCP-local_stdio-6a7dbe" alt="Optional local MCP server">
 </p>
 
-# Agent Memory
+# HiveMind Memory
 
 **Learn once. Reuse across agents.**
 
@@ -23,9 +23,9 @@ Connect **Claude Code, Codex, Cursor, Antigravity, OpenCode, GitHub Copilot CLI,
 
 You solve a tricky local setup issue with one agent. Tomorrow, another agent hits the same error and starts from scratch. Or you repeat the same preference in every new chat.
 
-Agent Memory gives that knowledge a home and adds short instructions telling each agent **when to look it up and when to save a lesson**.
+HiveMind Memory gives that knowledge a home and adds short instructions telling each agent **when to look it up and when to save a lesson**.
 
-| Without shared notes | With Agent Memory |
+| Without shared notes | With HiveMind Memory |
 | --- | --- |
 | Explain the same setup across tools | Point selected agents at one notebook |
 | Rediscover the same environment fix | Keep the symptom, scope, fix, and evidence |
@@ -42,23 +42,25 @@ For example: an agent discovers that a local test runner needs a particular Java
 You need **[Node.js 22+](https://nodejs.org/)**. The MCP server uses the official MCP SDK and Zod validation; no build step or API key is needed. Your chosen coding agents still need to be installed and signed in separately.
 
 ```sh
-npm install --global @ameer-jamal/agent-memory
-agent-memory ui
+git clone https://github.com/Ameer-Jamal/HiveMind.git
+cd HiveMind
+bin/hivemind install
+bin/hivemind memory ui
 ```
 
 Prefer to inspect the source first or install directly from GitHub? [Run from a clone](docs/getting-started.md#run-from-source).
 
-The graphical setup opens locally in your browser, with a native folder picker, agent checkboxes, a file-change preview, and separate configuration/read/write statuses. Prefer a terminal? Run `agent-memory setup`. No team knowledge or shared workspace service is involved.
+The graphical setup opens locally in your browser, with a native folder picker, agent checkboxes, a file-change preview, and separate configuration/read/write statuses. Prefer a terminal? Run `hivemind memory setup`. No team knowledge or shared workspace service is involved.
 
 The setup walks you through:
 
-1. **Choose a memory folder.** Default: `~/AgentMemory`. An empty subfolder in an Obsidian vault works too.
+1. **Choose a memory folder.** Default: `~/HiveMind/memory`. An empty subfolder in an Obsidian vault works too.
 2. **Choose your agents.** Existing agent configuration folders are detected as suggestions.
 3. **Optionally connect existing notes.** Specify a folder agents may consult when curated memory has no answer. Files are referenced, not imported.
 4. **Review the changes.** See every file the installer plans to create or update. Existing config files are backed up before changes.
 5. **Complete agent-specific steps and test.** Cursor needs its global User Rule checked in the app. File access may require a scoped permission grant.
 
-<img src="docs/assets/setup-ui.jpg" alt="Agent Memory graphical setup with folder selection, eight agent integrations, and a review button" width="100%">
+<img src="docs/assets/setup-ui.jpg" alt="HiveMind Memory graphical setup with folder selection, eight agent integrations, and a review button" width="100%">
 
 *The local setup screen. Example paths; your existing files are previewed before changes.*
 
@@ -72,22 +74,22 @@ The default policy follows a **bookshelf, not a full library load**:
 4. If nothing useful appears, stop searching and use current evidence.
 
 ```sh
-agent-memory search "java local runner" --json
-agent-memory show "topics/local-runner.md" --start 15 --lines 40
+hivemind memory search "java local runner" --json
+hivemind memory show "topics/local-runner.md" --start 15 --lines 40
 ```
 
 Search prefers titles, returns at most **8 hits**, and caps serialized output at **4,000 characters**. `show` defaults to 40 lines, allows at most 60, and also caps output at 4,000 characters. Scans have local file/byte limits and report partial results. The notebook, full index, and capture policy are **not preloaded at task startup**. Limits apply per lookup, not to all reading for a task: follow a relevant lead with another excerpt, a different line range, or a refined search. These bounds apply to this CLI, not to every file tool an agent might use. [Retrieval design](docs/retrieval.md).
 
 ### Already use Obsidian?
 
-Choose a **new subfolder** inside your vault, such as `My Vault/Agent Memory`. The installer suggests registered vaults when it can find them. All notes are ordinary Markdown, so they remain editable without Obsidian.
+Choose a **new subfolder** inside your vault, such as `My Vault/HiveMind Memory`. The installer suggests registered vaults when it can find them. All notes are ordinary Markdown, so they remain editable without Obsidian.
 
-Rerunning `agent-memory setup` defaults to your installed memory folder and optional notes folder. Press Enter to keep them when adding another agent. Each agent keeps its own instruction-file location and points to the same shared memory; the optional notes folder can live elsewhere. Existing installations need no migration.
+Rerunning `hivemind memory setup` defaults to your installed memory folder and optional notes folder. Press Enter to keep them when adding another agent. Each agent keeps its own instruction-file location and points to the same shared memory; the optional notes folder can live elsewhere. Existing installations need no migration.
 
 ### Prefer an explicit command?
 
 ```sh
-agent-memory setup --agents codex,claude --memory-dir "~/AgentMemory" --dry-run
+hivemind memory setup --agents codex,claude --memory-dir "~/HiveMind/memory" --dry-run
 ```
 
 Remove `--dry-run` and add `--yes` to apply noninteractively. Add `--allow-capture` only if you want the installer to allow Claude's built-in file tools to save Markdown inside the memory inbox. It does not grant shell access.
@@ -127,8 +129,8 @@ Lessons include **scope, symptom, cause, fix or preference, evidence, source, an
 ## Verify it works
 
 ```sh
-agent-memory doctor
-agent-memory test
+hivemind memory doctor
+hivemind memory test
 ```
 
 `doctor` checks files and shows manual steps. It makes no model calls and does not claim your agents have used memory.
@@ -141,8 +143,8 @@ agent-memory test
 Then run:
 
 ```sh
-agent-memory test check
-agent-memory test clean
+hivemind memory test check
+hivemind memory test clean
 ```
 
 The check compares the phrase you paste with the hidden expected value and verifies a new matching lesson exists on disk. Cleanup removes only unchanged, identified test files. Repeat with each agent, or ask a different fresh agent to retrieve the note to test sharing. [Full testing guide](docs/testing.md).
@@ -150,14 +152,14 @@ The check compares the phrase you paste with the hidden expected value and verif
 ### Optional automatic verification
 
 ```sh
-agent-memory verify --agent opencode --live
+hivemind memory verify --agent opencode --live
 ```
 
 Fresh CLI runners are available for **OpenCode, Claude Code, and Codex**. Opting in makes up to two agent calls using your existing provider account and can consume credits. Read and write outcomes are stored separately; changed policy/configuration makes old evidence stale. Other integrations use the guided challenge. No runner bypasses permissions or silently switches models. [Testing details](docs/testing.md).
 
 ## Optional prompt hooks
 
-On macOS and Linux, preview with `agent-memory setup --hooks --dry-run`. Run `agent-memory setup --hooks --yes` for read-only hints, or `agent-memory setup --hook-capture --yes` to also capture explicit requests. These options use the agents selected during setup. Restart each client. In Codex, review the Agent Memory UserPromptSubmit command in `/hooks`. Use `agent-memory doctor` to check registration. A registered command still depends on the client loading and trusting it.
+On macOS and Linux, preview with `hivemind memory setup --hooks --dry-run`. Run `hivemind memory setup --hooks --yes` for read-only hints, or `hivemind memory setup --hook-capture --yes` to also capture explicit requests. These options use the agents selected during setup. Restart each client. In Codex, review the HiveMind Memory UserPromptSubmit command in `/hooks`. Use `hivemind memory doctor` to check registration. A registered command still depends on the client loading and trusting it.
 
 | Client | Lookup | Explicit capture |
 | --- | --- | --- |
@@ -171,17 +173,17 @@ Lookup considers up to three keywords and returns at most two matching titles an
 
 With capture enabled, send one line such as `Remember: Use the staging profile for Orion tests.` The hook saves only short explicit requests as user-stated preferences, never as verified facts. It defers possible duplicates or incomplete scans for review. Check the inbox if uncertain. Prompts sent to a client can include sensitive data. Filtering is best effort. Never include secrets. Only use capture for trusted interactive inputs.
 
-Run `agent-memory setup --hooks --yes` to turn automatic capture off, or `agent-memory setup --no-hooks --yes` to remove the managed integrations while keeping notes and instructions. Rerun registration after moving the installation.
+Run `hivemind memory setup --hooks --yes` to turn automatic capture off, or `hivemind memory setup --no-hooks --yes` to remove the managed integrations while keeping notes and instructions. Rerun registration after moving the installation.
 
 ## Optional MCP tools
 
 Give your agent explicit memory actions instead of relying only on file instructions:
 
 ```sh
-agent-memory mcp-config --allow-write
+hivemind memory mcp-config --allow-write
 ```
 
-Paste the printed connection block into a **local stdio-capable MCP client**, merging it with existing servers. It runs `agent-memory mcp --allow-write`; omit `--allow-write` for read-only use. The config command prints paths for your machine and changes no client settings. Save it in the client’s MCP settings, then reconnect or start a fresh chat. Instruction-file support for an agent does not automatically establish MCP support in every app surface.
+Paste the printed connection block into a **local stdio-capable MCP client**, merging it with existing servers. It runs `hivemind memory mcp --allow-write`; omit `--allow-write` for read-only use. The config command prints paths for your machine and changes no client settings. Save it in the client’s MCP settings, then reconnect or start a fresh chat. Instruction-file support for an agent does not automatically establish MCP support in every app surface.
 
 | Tool | Purpose |
 | --- | --- |
@@ -198,24 +200,24 @@ MCP does not run a background learner, invoke a model, collect chat transcripts,
 
 | Command | Purpose |
 | --- | --- |
-| `agent-memory mcp` | Local MCP server; read-only unless explicitly enabled |
-| `agent-memory mcp-config --allow-write` | Print a connection snippet for a local MCP client |
-| `agent-memory ui` | Local graphical setup, folder picker, connections and tests |
-| `agent-memory setup` | Guided terminal installation and preview |
-| `agent-memory search "keywords" --json` | Bounded title-first lookup |
-| `agent-memory show "topics/note.md"` | Short excerpt with line numbers |
-| `agent-memory verify --agent opencode --live` | Explicitly opt into fresh agent calls |
-| `agent-memory project add --path "/your/project"` | Connect a personal project; notes stay outside it |
-| `agent-memory maintain --reindex` | Preview a refreshed title shelf and review findings |
-| `agent-memory maintain --promote inbox/NOTE.md` | Preview moving a vetted inbox note to topics/ (apply with `--apply --plan ID`) |
-| `agent-memory doctor` | Configuration health and manual steps |
-| `agent-memory instructions cursor` | Print the pointer to paste into Cursor User Rules |
-| `agent-memory test` | Prepare a private discovery/capture challenge |
-| `agent-memory test check` | Verify the answer and actual saved lesson |
-| `agent-memory test clean` | Clean identified, unchanged test notes |
-| `agent-memory uninstall` | Remove managed integration; keep your notes |
+| `hivemind memory mcp` | Local MCP server; read-only unless explicitly enabled |
+| `hivemind memory mcp-config --allow-write` | Print a connection snippet for a local MCP client |
+| `hivemind memory ui` | Local graphical setup, folder picker, connections and tests |
+| `hivemind memory setup` | Guided terminal installation and preview |
+| `hivemind memory search "keywords" --json` | Bounded title-first lookup |
+| `hivemind memory show "topics/note.md"` | Short excerpt with line numbers |
+| `hivemind memory verify --agent opencode --live` | Explicitly opt into fresh agent calls |
+| `hivemind memory project add --path "/your/project"` | Connect a personal project; notes stay outside it |
+| `hivemind memory maintain --reindex` | Preview a refreshed title shelf and review findings |
+| `hivemind memory maintain --promote inbox/NOTE.md` | Preview moving a vetted inbox note to topics/ (apply with `--apply --plan ID`) |
+| `hivemind memory doctor` | Configuration health and manual steps |
+| `hivemind memory instructions cursor` | Print the pointer to paste into Cursor User Rules |
+| `hivemind memory test` | Prepare a private discovery/capture challenge |
+| `hivemind memory test check` | Verify the answer and actual saved lesson |
+| `hivemind memory test clean` | Clean identified, unchanged test notes |
+| `hivemind memory uninstall` | Remove managed integration; keep your notes |
 
-Run `agent-memory --help` for explicit paths, agent selection, JSON output, and dry runs.
+Run `hivemind memory --help` for explicit paths, agent selection, JSON output, and dry runs.
 
 ## Privacy and control
 
@@ -254,9 +256,9 @@ Ask an agent:
 Maintenance stays under your control:
 
 ```sh
-agent-memory maintain --archive-duplicates --reindex
+hivemind memory maintain --archive-duplicates --reindex
 # Review the findings and action list, then use the returned ID:
-agent-memory maintain --apply --plan PLAN_ID
+hivemind memory maintain --apply --plan PLAN_ID
 ```
 
 Only exact duplicates can be archived automatically. Same-title notes are flagged as possible conflicts, not rewritten. Old verified procedures are flagged after 180 days. Apply requires the reviewed plan ID and rejects changed files; notes are archived, not deleted. No cleanup is scheduled automatically. Keep topics small, review old procedures, and scope machine-specific fixes carefully.
@@ -264,8 +266,8 @@ Only exact duplicates can be archived automatically. Same-title notes are flagge
 ### Connect a personal project
 
 ```sh
-agent-memory project add --path "/path/to/project" --dry-run
-agent-memory project add --path "/path/to/project"
+hivemind memory project add --path "/path/to/project" --dry-run
+hivemind memory project add --path "/path/to/project"
 ```
 
 This adds a small `AGENTS.md` pointer to your personal notebook. It does not copy knowledge into the repo or create a team knowledge feature. New pointer files in ordinary Git checkouts receive a local `.git/info/exclude` entry. Already-tracked instruction files and worktrees require review before committing. Use `project remove --path ...` to disconnect. [Project details](docs/getting-started.md#personal-project-connections).
@@ -273,8 +275,7 @@ This adds a small `AGENTS.md` pointer to your personal notebook. It does not cop
 ### Update an existing installation
 
 ```sh
-npm install --global @ameer-jamal/agent-memory
-agent-memory setup --upgrade-policy
+bin/hivemind memory setup --upgrade-policy
 ```
 
 For installations from 0.1 or 0.2, setup refreshes managed pointers to include the MCP guidance. MCP client registration remains a separate opt-in step. `--upgrade-policy` explicitly replaces `MEMORY.md` with the efficient policy and saves a backup; topics and lessons are kept. Review custom policy text before opting in. Existing notebooks are otherwise preserved.
@@ -282,8 +283,8 @@ For installations from 0.1 or 0.2, setup refreshes managed pointers to include t
 ## Development
 
 ```sh
-git clone https://github.com/Ameer-Jamal/agent-memory.git
-cd agent-memory
+git clone https://github.com/Ameer-Jamal/HiveMind.git
+cd HiveMind/packages/memory
 npm ci
 npm run verify
 ```
@@ -292,6 +293,6 @@ Tests run against isolated temporary homes, never your real agent configs. See [
 
 ## Support
 
-[Report a bug](https://github.com/Ameer-Jamal/agent-memory/issues/new?template=bug_report.yml) · [Suggest an improvement](https://github.com/Ameer-Jamal/agent-memory/issues/new?template=feature_request.yml)
+[Report a bug](https://github.com/Ameer-Jamal/HiveMind/issues/new?template=bug_report.yml) · [Suggest an improvement](https://github.com/Ameer-Jamal/HiveMind/issues/new?template=feature_request.yml)
 
 [MIT](LICENSE) © Ameer Jamal. Independent community project; not affiliated with the agent vendors.

@@ -1,0 +1,98 @@
+#!/usr/bin/env bash
+# HiveMind — one local entry point for memory, dispatch, snooze, and the gateway.
+set -euo pipefail
+
+SOURCE="${BASH_SOURCE[0]}"
+while [ -h "$SOURCE" ]; do
+  DIR="$(cd -P "$(dirname "$SOURCE")" && pwd)"
+  SOURCE="$(readlink "$SOURCE")"
+  [[ "$SOURCE" != /* ]] && SOURCE="$DIR/$SOURCE"
+done
+ROOT="$(cd -P "$(dirname "$SOURCE")/.." && pwd)"
+
+MEMORY="$ROOT/packages/memory/bin/agent-memory.mjs"
+DISPATCH="$ROOT/packages/dispatch/dist/src/cli.js"
+SNOOZE="$ROOT/packages/snooze/.venv/bin/snooze-mcp"
+GATEWAY_PY="$ROOT/packages/gateway/.venv/bin/python"
+
+die() { printf 'hivemind: %s\n' "$1" >&2; exit 1; }
+
+need_memory() { [[ -f "$MEMORY" ]] || die "memory package is missing"; }
+need_dispatch() { [[ -f "$DISPATCH" ]] || die "dispatch is not built. Run: hivemind install"; }
+need_snooze() { [[ -x "$SNOOZE" ]] || die "snooze is not installed. Run: hivemind install"; }
+
+cmd_install() {
+  echo "Installing HiveMind memory"
+  (cd "$ROOT/packages/memory" && npm ci --ignore-scripts)
+  echo "Installing HiveMind dispatch"
+  (cd "$ROOT/packages/dispatch" && npm ci && npm run build)
+  echo "Installing HiveMind snooze"
+  python3 -m venv "$ROOT/packages/snooze/.venv"
+  "$ROOT/packages/snooze/.venv/bin/python" -m pip install -e "$ROOT/packages/snooze"
+  echo "Installing HiveMind gateway"
+  python3 -m venv "$ROOT/packages/gateway/.venv"
+  "$ROOT/packages/gateway/.venv/bin/python" -m pip install -r "$ROOT/packages/gateway/requirements.txt"
+  echo "HiveMind is installed. Next: hivemind memory setup && hivemind dispatch setup"
+}
+
+cmd_doctor() {
+  local status=0
+  need_memory
+  node "$MEMORY" doctor || status=$?
+  if [[ -f "$DISPATCH" ]]; then
+    node "$DISPATCH" doctor || status=$?
+  else
+    echo "dispatch is not built. Run: hivemind install" >&2
+    status=1
+  fi
+  if [[ -x "$SNOOZE" ]]; then
+    "$SNOOZE" --version || status=$?
+  else
+    echo "snooze is not installed. Run: hivemind install" >&2
+    status=1
+  fi
+  exit "$status"
+}
+
+usage() {
+  cat <<'EOF'
+HiveMind — memory, dispatch, and snooze for the coding agents you already use.
+
+Usage: hivemind <command> [arguments]
+
+  install                 Install memory, dispatch, snooze, and the gateway
+  doctor                  Check memory and dispatch, and print the snooze version
+  memory <args>           Shared Markdown notebook
+  dispatch <args>         Hand work to the subscription that fits
+  snooze <args>           Wait on a timer, file, or command without model calls
+  gateway                 Start the private local gateway (loopback by default)
+
+Examples:
+  hivemind install
+  hivemind memory setup
+  hivemind memory search "java local runner" --json
+  hivemind dispatch doctor
+  hivemind snooze --help
+EOF
+}
+
+main() {
+  local cmd="${1:-}"
+  if [[ $# -gt 0 ]]; then shift; fi
+  case "$cmd" in
+    install) cmd_install "$@" ;;
+    doctor) cmd_doctor "$@" ;;
+    memory) need_memory; exec node "$MEMORY" "$@" ;;
+    dispatch) need_dispatch; exec node "$DISPATCH" "$@" ;;
+    snooze) need_snooze; exec "$SNOOZE" "$@" ;;
+    gateway)
+      [[ -x "$GATEWAY_PY" ]] || die "gateway is not installed. Run: hivemind install"
+      cd "$ROOT/packages/gateway"
+      exec "$GATEWAY_PY" gateway.py "$@"
+      ;;
+    ""|-h|--help|help) usage ;;
+    *) die "unknown command: $cmd. Run: hivemind --help" ;;
+  esac
+}
+
+main "$@"

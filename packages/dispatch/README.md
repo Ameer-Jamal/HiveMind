@@ -1,9 +1,9 @@
-# Agent Dispatcher
+# HiveMind Dispatch
 
-[![CI](https://github.com/Ameer-Jamal/agent-dispatcher/actions/workflows/ci.yml/badge.svg)](https://github.com/Ameer-Jamal/agent-dispatcher/actions/workflows/ci.yml)
+[![CI](https://github.com/Ameer-Jamal/HiveMind/actions/workflows/ci.yml/badge.svg)](https://github.com/Ameer-Jamal/HiveMind/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-![Agent Dispatcher — one conversation, the right agent for the job.](docs/assets/agent-dispatcher-banner.png)
+![HiveMind Dispatch — one conversation, the right agent for the job.](docs/assets/agent-dispatcher-banner.png)
 
 **Use all your AI coding subscriptions together, from one conversation.**
 
@@ -11,7 +11,7 @@
 
 If you pay for more than one AI coding tool (Codex, Claude Code, OpenCode Go, Antigravity or Cursor), you normally have to pick one and switch by hand when you run low.
 
-Agent Dispatcher runs quietly on your Mac and lets the chat you already use hand work to whichever of your accounts fits best. The work happens in a separate copy of your project, so your files are never touched until you review the result and say it's OK.
+HiveMind Dispatch runs quietly on your Mac and lets the chat you already use hand work to whichever of your accounts fits best. The work happens in a separate copy of your project, so your files are never touched until you review the result and say it's OK.
 
 **You keep talking to one assistant. It does the delegating.**
 
@@ -36,16 +36,13 @@ Status: local alpha. It runs on your machine only and uses the logins you alread
 ## Install
 
 ```sh
-git clone https://github.com/Ameer-Jamal/agent-dispatcher.git
-cd agent-dispatcher
-npm ci
-npm run build
-npm link
-
-agent-dispatcher setup
-agent-dispatcher register
-agent-dispatcher doctor
-agent-dispatcher service install
+git clone https://github.com/Ameer-Jamal/HiveMind.git
+cd HiveMind
+bin/hivemind install
+bin/hivemind dispatch setup
+bin/hivemind dispatch register
+bin/hivemind dispatch doctor
+bin/hivemind dispatch service install
 ```
 
 What each step does:
@@ -58,10 +55,10 @@ What each step does:
 Codex and Claude Code are on by default. To add more, turn them on yourself and check again:
 
 ```sh
-agent-dispatcher enable opencode
-agent-dispatcher enable antigravity
-agent-dispatcher enable cursor
-agent-dispatcher doctor
+hivemind dispatch enable opencode
+hivemind dispatch enable antigravity
+hivemind dispatch enable cursor
+hivemind dispatch doctor
 ```
 
 ## Who does what
@@ -91,8 +88,8 @@ These are sensible defaults, not rankings. You can change them. Cursor joins in 
 - **Claude Code:** start it with the launcher so results come back into the same conversation:
 
   ```sh
-  agent-dispatcher claude
-  agent-dispatcher claude --resume SESSION_UUID
+  hivemind dispatch claude
+  hivemind dispatch claude --resume SESSION_UUID
   ```
 
   Claude Code started any other way, including the desktop app, can still send work out. Results wait in the inbox until you ask for them.
@@ -104,17 +101,17 @@ Using Muse? See [Muse gateway](docs/muse-gateway.md) and [paired Muse requests](
 ## Everyday commands
 
 ```sh
-agent-dispatcher status                          # is it healthy, and how are my plans doing?
-agent-dispatcher recover /path/to/repository     # find unfinished or unread work
-agent-dispatcher get TASK_ID                     # see one task in full
-agent-dispatcher cancel TASK_ID                  # stop a task
-agent-dispatcher service stop                    # pause the background service
-agent-dispatcher service start                   # resume it
+hivemind dispatch status                          # is it healthy, and how are my plans doing?
+hivemind dispatch recover /path/to/repository     # find unfinished or unread work
+hivemind dispatch get TASK_ID                     # see one task in full
+hivemind dispatch cancel TASK_ID                  # stop a task
+hivemind dispatch service stop                    # pause the background service
+hivemind dispatch service start                   # resume it
 ```
 
 ## Something not working?
 
-1. Run `agent-dispatcher doctor`. It tells you which account needs attention.
+1. Run `hivemind dispatch doctor`. It tells you which account needs attention.
 2. Sign in again to the tool it names (for example `codex login`).
 3. Check [troubleshooting](docs/troubleshooting.md) for the common cases.
 
@@ -127,9 +124,8 @@ agent-dispatcher service start                   # resume it
 ## Uninstall
 
 ```sh
-agent-dispatcher service uninstall
-agent-dispatcher unregister
-npm unlink -g @ameer-jamal/agent-dispatcher
+hivemind dispatch service uninstall
+hivemind dispatch unregister
 ```
 
 Your settings and saved results are kept. Cursor rules added through its app are removed there. See [configuration and interfaces](docs/reference.md) for where things live.

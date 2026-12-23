@@ -46,7 +46,7 @@ function spec(ctx, agent) {
     case 'opencode':
       return {
         file: path.join(base, 'plugins/agent-memory.js'),
-        value: `// Managed by Agent Memory
+        value: `// Managed by HiveMind Memory
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 export default { id: 'agent-memory', async setup(ctx) {
@@ -115,7 +115,7 @@ export function planHooks(ctx, state, changes, remove = false) {
         if (agent === 'cursor' && old.addedVersion && data.version === 1 && !data.hooks) delete data.version;
         after = !Object.keys(data).length && old.created ? null : JSON.stringify(data, null, 2) + '\n';
       } else {
-        if (!old && entries.some((x) => same(x, value))) throw new Error('Unmanaged Agent Memory hook: ' + file);
+        if (!old && entries.some((x) => same(x, value))) throw new Error('Unmanaged HiveMind Memory hook: ' + file);
         const original = JSON.parse(before ?? '{}');
         installed[agent] = {
           ...(old ?? {

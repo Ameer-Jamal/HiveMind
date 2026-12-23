@@ -7,8 +7,8 @@ MCP gives an agent named actions for memory. It does not make memory automatic: 
 Run normal setup once, then print a connection block:
 
 ```sh
-agent-memory setup
-agent-memory mcp-config --allow-write
+hivemind memory setup
+hivemind memory mcp-config --allow-write
 ```
 
 Merge the output into your local client's MCP server settings. Do not replace unrelated servers. The block contains a local absolute Node path, CLI path, and installer-state path; regenerate it after moving the installation or changing Node. Do not commit the printed personal config to the public repository.
@@ -18,9 +18,9 @@ Typical shape (example paths):
 ```json
 {
   "mcpServers": {
-    "agent-memory": {
+    "hivemind-memory": {
       "command": "/absolute/path/to/node",
-      "args": ["/absolute/path/to/agent-memory/bin/agent-memory.mjs", "mcp", "--allow-write"]
+      "args": ["/absolute/path/to/HiveMind/packages/memory/bin/agent-memory.mjs", "mcp", "--allow-write"]
     }
   }
 }
@@ -56,7 +56,7 @@ Lessons are refused if they look like credentials: private keys, AWS access keys
 
 An exact generated duplicate among the bounded preview candidates is reused even if the caller requests a new save. This is not a full-catalog guarantee. The percentage is **agent judgment**, not a computed meaning score or an enforced semantic classifier. A distinct environment/version or conflicting evidence must not be discarded just because wording matches. Reuse/difference requires a matching scope field; a different scope uses `save_new`.
 
-Reviews are private in-process state, limited to 20 pending previews, and expire after 15 minutes. They do not survive restarting the MCP process. Changed notebook metadata, policy, or configured root requires a fresh preview so another agent's intervening capture is considered. The MCP process writes only new unique inbox files; it provides no archive/delete/merge/promote tool. Moving a reviewed note from inbox to topics is a CLI step with an explicit plan: `agent-memory maintain --promote inbox/NOTE.md`, then `agent-memory maintain --apply --plan ID`.
+Reviews are private in-process state, limited to 20 pending previews, and expire after 15 minutes. They do not survive restarting the MCP process. Changed notebook metadata, policy, or configured root requires a fresh preview so another agent's intervening capture is considered. The MCP process writes only new unique inbox files; it provides no archive/delete/merge/promote tool. Moving a reviewed note from inbox to topics is a CLI step with an explicit plan: `hivemind memory maintain --promote inbox/NOTE.md`, then `hivemind memory maintain --apply --plan ID`.
 
 ## Verify the full loop
 

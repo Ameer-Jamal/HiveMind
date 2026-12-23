@@ -1,10 +1,14 @@
-# Muse Mac gateway
+# HiveMind Gateway
+
+The private Mac door for [HiveMind](https://github.com/Ameer-Jamal/HiveMind). It can expose memory, dispatch, snooze, and any other local tool you explicitly allow.
+
+# Gateway
 
 Private, self-hosted MCP gateway that lets your personal Muse call selected Mac tools over a private Tailscale connection. This repository is a sanitized source snapshot; it is separate from the running installation and contains no live configuration or credentials.
 
 ## What it does
 
-- Exposes reviewed tool allowlists for agent-memory, agent-dispatcher, Snooze, RelayOps and RepoLens.
+- Exposes reviewed tool allowlists for HiveMind memory, dispatch, and snooze, plus any other local tool you allow, such as RelayOps or RepoLens.
 - Supports read-only, local approval, and direct execution modes.
 - Persists write receipts before execution; uncertain operations are never automatically replayed.
 - Preserves dispatcher task ownership and refuses conflicting patch application.

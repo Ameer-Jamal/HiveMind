@@ -9,7 +9,7 @@ export const ADAPTERS = {
   opencode: { name: 'OpenCode', command: 'opencode', live: true, docs: 'https://docs.opencode.ai/docs/rules/' },
   copilot: { name: 'GitHub Copilot CLI', command: 'copilot', live: false, manual: 'Use the guided read/write challenge in Copilot CLI. VS Code uses its own instruction settings.', docs: 'https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-custom-instructions' },
   windsurf: { name: 'Windsurf / Cascade', command: 'windsurf', live: false, manual: 'Check global rules in Cascade. This connection does not establish support for other Devin agents.', docs: 'https://docs.windsurf.com/windsurf/cascade/memories' },
-  cline: { name: 'Cline', command: 'cline', live: false, manual: 'Enable agent-memory.md in the Cline Rules panel and test in a fresh chat.', docs: 'https://docs.cline.bot/customization/cline-rules' },
+  cline: { name: 'Cline', command: 'cline', live: false, manual: 'Enable the HiveMind Memory rule file in the Cline Rules panel and test in a fresh chat.', docs: 'https://docs.cline.bot/customization/cline-rules' },
 };
 export const AGENTS = Object.keys(ADAPTERS);
 

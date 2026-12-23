@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "snooze-mcp"
 version = "0.1.0"
-description = "Durable local scheduling for MCP agents. Check external work without idle model calls."
+description = "HiveMind Snooze: durable local scheduling for MCP agents. Check external work without idle model calls."
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
@@ -29,10 +29,10 @@ dependencies = ["mcp>=1.30,<2"]
 dev = ["build>=1.2,<2", "ruff>=0.12,<1", "coverage>=7.6,<8", "twine>=6,<7"]
 
 [project.urls]
-Homepage = "https://github.com/Ameer-Jamal/snooze-mcp"
-Documentation = "https://github.com/Ameer-Jamal/snooze-mcp/tree/main/docs"
-Issues = "https://github.com/Ameer-Jamal/snooze-mcp/issues"
-Changelog = "https://github.com/Ameer-Jamal/snooze-mcp/blob/main/CHANGELOG.md"
+Homepage = "https://github.com/Ameer-Jamal/HiveMind"
+Documentation = "https://github.com/Ameer-Jamal/HiveMind/tree/main/packages/snooze/docs"
+Issues = "https://github.com/Ameer-Jamal/HiveMind/issues"
+Changelog = "https://github.com/Ameer-Jamal/HiveMind/blob/main/packages/snooze/CHANGELOG.md"
 
 [project.scripts]
 snooze-mcp = "snooze_mcp.cli:main"

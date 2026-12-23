@@ -1,6 +1,6 @@
 # Security and data handling
 
-Agent Memory is a local configuration tool. It creates Markdown notes and adds instructions to selected coding-agent configs. Normal commands do not run a server, call models, or read agent authentication tokens. The optional `ui` command serves a temporary authenticated loopback app. `verify --live` invokes selected agent CLIs using their existing credentials and may make provider requests; it uses synthetic fixtures and stores status, not raw provider output. npm/Git fetch the software during installation; your coding agents make their own normal provider requests.
+HiveMind Memory is a local configuration tool. It creates Markdown notes and adds instructions to selected coding-agent configs. Normal commands do not run a server, call models, or read agent authentication tokens. The optional `ui` command serves a temporary authenticated loopback app. `verify --live` invokes selected agent CLIs using their existing credentials and may make provider requests; it uses synthetic fixtures and stores status, not raw provider output. npm/Git fetch the software during installation; your coding agents make their own normal provider requests.
 
 ## Important boundaries
 
@@ -34,7 +34,7 @@ Search/show cap output and refuse linked/traversal paths; note content is still 
 
 ## Local MCP server
 
-`agent-memory mcp` uses the official MCP SDK over stdio: a client launches a local child process; there is no listening HTTP port or hosted URL. Read-only is the default. `--allow-write` explicitly enables new files inside the configured memory inbox; there are no tool actions to edit/delete notes, change configs, or execute shell commands. Removing a client connection does not remove already saved notes.
+`hivemind memory mcp` uses the official MCP SDK over stdio: a client launches a local child process; there is no listening HTTP port or hosted URL. Read-only is the default. `--allow-write` explicitly enables new files inside the configured memory inbox; there are no tool actions to edit/delete notes, change configs, or execute shell commands. Removing a client connection does not remove already saved notes.
 
 Capture requires a bounded duplicate preview and a second decision within 15 minutes. Revision checks reject changed notebook metadata/policy and concurrent captures, and new files use exclusive creation. The OS user and local directory remain the trust boundary; this is not protection from a hostile local process or abrupt power loss. Common credential patterns are rejected, but this is not a comprehensive secret scanner. Verification status and evidence come from the caller, not independent model/command verification. Semantic overlap is judged by the caller; no semantic classifier or API is invoked.
 

@@ -1,4 +1,4 @@
-# Working on Agent Dispatcher
+# Working on HiveMind Dispatch
 
 - Preserve one originating conversation, subscription-only authentication checks, deterministic routing and the Codex reserve.
 - Keep the worker independent from MCP connections. Waiting and monitoring must never invoke a model.

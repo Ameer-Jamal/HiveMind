@@ -5,7 +5,7 @@ A config file existing is not proof that an agent consults it. Test discovery, c
 ## 1. Check installation
 
 ```sh
-agent-memory doctor
+hivemind memory doctor
 ```
 
 Resolve failed checks and complete relevant manual steps. `PASS` here means the file/config check passed. It does not mean a model was run. Start a fresh agent chat after setup.
@@ -13,7 +13,7 @@ Resolve failed checks and complete relevant manual steps. `PASS` here means the 
 ## 2. Prepare a challenge
 
 ```sh
-agent-memory test --agent opencode
+hivemind memory test --agent opencode
 ```
 
 The CLI creates one fictional note in `inbox/`, stores private test state, and prints two prompts. The first prompt has a random task name. The expected phrase and its file path are intentionally absent from the prompt.
@@ -29,13 +29,13 @@ The agent should create a new Markdown file in the shared inbox. It must contain
 ## 4. Verify and clean
 
 ```sh
-agent-memory test check
+hivemind memory test check
 ```
 
 Paste **only the exact preflight phrase** returned in step 2, without backticks or surrounding explanation. The command checks the answer against the private expected value and looks for a new matching capture file. Both read and write must pass.
 
 ```sh
-agent-memory test clean
+hivemind memory test clean
 ```
 
 Cleanup removes the original fixture only if unchanged. Capture receipts are removed only if `test check` identified them and their content has not changed since. Edited or unverified files are kept. Complete cleanup before preparing another challenge or uninstalling.
@@ -49,9 +49,9 @@ During an active challenge, ask a different fresh agent to retrieve the fictiona
 ## Script-friendly form
 
 ```sh
-agent-memory test prepare --json
-agent-memory test check --answer "EXACT_PHRASE_FROM_YOUR_AGENT" --json
-agent-memory test clean --yes --json
+hivemind memory test prepare --json
+hivemind memory test check --answer "EXACT_PHRASE_FROM_YOUR_AGENT" --json
+hivemind memory test clean --yes --json
 ```
 
 These guided commands never launch models or spend model credits. Optional live verification is separate. Your agent may make its normal provider requests while answering the prompts.
@@ -68,9 +68,9 @@ Tests cover config preservation, repeated installation, reconnecting a preserved
 ## Optional automatic fresh CLI checks
 
 ```sh
-agent-memory verify --agent opencode --live
-agent-memory verify --agent claude --live
-agent-memory verify --agent codex --live
+hivemind memory verify --agent opencode --live
+hivemind memory verify --agent claude --live
+hivemind memory verify --agent codex --live
 ```
 
 These commands explicitly invoke your chosen CLI and may use provider credits. They run a fresh read-only discovery call, then (only after read succeeds) a scoped capture call. Final answer text is graded, not tool output. The capture is checked on disk. Exact unchanged fixtures are cleaned afterwards; unexpected/edited files are retained.

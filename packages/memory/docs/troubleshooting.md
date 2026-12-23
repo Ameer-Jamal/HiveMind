@@ -2,13 +2,13 @@
 
 ## The agent does not remember anything
 
-Start a fresh chat. Run `agent-memory doctor`, open the listed instruction file, and confirm the managed block points to your memory folder. Complete the tool-specific steps in [compatibility](compatibility.md), then run `agent-memory test`.
+Start a fresh chat. Run `hivemind memory doctor`, open the listed instruction file, and confirm the managed block points to your memory folder. Complete the tool-specific steps in [compatibility](compatibility.md), then run `hivemind memory test`.
 
 A pointer is an instruction to read files; it does not automatically inject every note into context. Agents now use titles/keywords and bounded excerpts, not an automatic full index/policy read. Relevant topics and recent inbox notes are consulted as needed.
 
 ## Cursor does not discover the local rule
 
-Run `agent-memory instructions cursor`. Paste that output into the app's global User Rules under Customize → Rules. Check the rule is enabled, start a fresh chat, and test again. Do not assume the desktop and CLI share account state or every rule mechanism.
+Run `hivemind memory instructions cursor`. Paste that output into the app's global User Rules under Customize → Rules. Check the rule is enabled, start a fresh chat, and test again. Do not assume the desktop and CLI share account state or every rule mechanism.
 
 ## Codex ignores the pointer
 
@@ -27,7 +27,7 @@ The OS-user write check in `doctor` does not prove a sandboxed agent can write.
 
 ## CLI login or model errors
 
-Agent Memory does not configure models or log in to providers. Resolve the error using the agent's normal setup. A desktop app can be signed in while its CLI is not, and a model name supported in one surface can fail in another. Do not change credentials or disable protections just to pass a memory test.
+HiveMind Memory does not configure models or log in to providers. Resolve the error using the agent's normal setup. A desktop app can be signed in while its CLI is not, and a model name supported in one surface can fail in another. Do not change credentials or disable protections just to pass a memory test.
 
 ## Setup refuses an existing folder
 
@@ -35,7 +35,7 @@ Use a new subfolder. The installer refuses collisions with unrelated `MEMORY.md`
 
 ## A managed block was edited
 
-Move custom preferences outside the `agent-memory:managed` markers. Compare the block with `agent-memory instructions` and your local backups, then retry. The installer refuses to silently discard edits inside a block it owns.
+Move custom preferences outside the `agent-memory:managed` markers. Compare the block with `hivemind memory instructions` and your local backups, then retry. The installer refuses to silently discard edits inside a block it owns.
 
 ## The installer was interrupted
 
@@ -53,7 +53,7 @@ Knowledge and backups are intentionally kept. Later unrelated config edits are p
 
 ## Notes are available locally but not in a cloud job
 
-Provide an accessible copy to that runtime and configure its instruction entry point. Local paths cannot grant remote access. Agent Memory does not sync notes, mount folders, or manage provider storage.
+Provide an accessible copy to that runtime and configure its instruction entry point. Local paths cannot grant remote access. HiveMind Memory does not sync notes, mount folders, or manage provider storage.
 
 ## Report an issue safely
 
@@ -61,7 +61,7 @@ Include OS, Node version, CLI version, agent/version, command, and redacted diag
 
 ## OpenCode reports an expired key
 
-An API key can expire independently of the memory integration. The live runner reports a failed read check and skips capture. Replace the key through that provider's normal console/setup, then retry; signing in again may not renew an expired API key. Agent Memory never replaces credentials or silently switches providers/models.
+An API key can expire independently of the memory integration. The live runner reports a failed read check and skips capture. Replace the key through that provider's normal console/setup, then retry; signing in again may not renew an expired API key. HiveMind Memory never replaces credentials or silently switches providers/models.
 
 ## Search found nothing, or says partial
 

@@ -1,13 +1,14 @@
 {
-  "name": "@ameer-jamal/agent-dispatcher",
+  "name": "@ameer-jamal/hivemind-dispatch",
   "version": "0.1.0-alpha.2",
-  "description": "Local subscription-aware MCP task dispatch with Codex allowance protection",
+  "description": "HiveMind dispatch: local subscription-aware task routing with Codex allowance protection",
   "type": "module",
   "license": "MIT",
   "engines": {
     "node": ">=22.13.0"
   },
   "bin": {
+    "hivemind-dispatch": "dist/src/cli.js",
     "agent-dispatcher": "dist/src/cli.js"
   },
   "files": [
@@ -51,11 +52,12 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Ameer-Jamal/agent-dispatcher.git"
+    "url": "git+https://github.com/Ameer-Jamal/HiveMind.git",
+    "directory": "packages/dispatch"
   },
-  "homepage": "https://github.com/Ameer-Jamal/agent-dispatcher#readme",
+  "homepage": "https://github.com/Ameer-Jamal/HiveMind#readme",
   "bugs": {
-    "url": "https://github.com/Ameer-Jamal/agent-dispatcher/issues"
+    "url": "https://github.com/Ameer-Jamal/HiveMind/issues"
   },
   "keywords": [
     "mcp",

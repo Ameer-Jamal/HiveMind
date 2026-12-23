@@ -1,0 +1,9 @@
+node_modules/
+.venv/
+dist/
+__pycache__/
+*.py[cod]
+.coverage
+.DS_Store
+packages/gateway/config.mac.json
+packages/gateway/config.local*

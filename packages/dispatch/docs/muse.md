@@ -107,9 +107,9 @@ Example request file (replace the example date with a future date):
 ```
 
 ```sh
-agent-dispatcher muse-status
-agent-dispatcher muse-send REQUEST.json
-agent-dispatcher muse-get REQUEST_UUID
+hivemind dispatch muse-status
+hivemind dispatch muse-send REQUEST.json
+hivemind dispatch muse-get REQUEST_UUID
 ```
 
 Requests and responses are private, persisted in `muse.sqlite` under dispatcher

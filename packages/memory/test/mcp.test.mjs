@@ -106,7 +106,7 @@ test('connection snippets are read-only by default, contain an absolute runnable
   for (const write of [false, true]) {
     const r = spawnSync(process.execPath, [cli, 'mcp-config', ...(write ? ['--allow-write'] : [])], { env, encoding: 'utf8' });
     assert.equal(r.status, 0, r.stderr);
-    const config = JSON.parse(r.stdout).mcpServers['agent-memory'];
+    const config = JSON.parse(r.stdout).mcpServers['hivemind-memory'];
     assert.ok(path.isAbsolute(config.command)); assert.ok(path.isAbsolute(config.args[0]));
     assert.equal(config.args.includes('--allow-write'), write);
     assert.equal(config.env.AGENT_MEMORY_CONFIG_DIR, ctx.configDir);

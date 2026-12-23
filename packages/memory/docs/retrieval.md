@@ -18,8 +18,8 @@ The small global pointer contains the retrieval policy itself:
 ## Bounded commands
 
 ```sh
-agent-memory search "java local runner" --json
-agent-memory show "topics/local-runner.md" --start 15 --lines 40
+hivemind memory search "java local runner" --json
+hivemind memory show "topics/local-runner.md" --start 15 --lines 40
 ```
 
 Search uses literal case-insensitive keywords, not a vector database or a model. All query terms must appear in the path, title, tags, headings or bounded note content. Matches are ranked with a deterministic BM25-style score: rarer terms count more, long notes are normalized, and a term in the path/title counts 3x, in `tags:` front matter 2x, and in a heading 1.5x. A mild recency boost (at most 10%, fading over a year, from file modification time) breaks near-ties toward fresher notes; ties sort by path. It returns at most eight results and 4,000 serialized characters, including the brief guidance. Results identify a note and line, with a short matching line when needed. Title matches do not include a body dump.
@@ -53,14 +53,14 @@ This keeps requests bounded; it does not promise indexed search over millions of
 
 A new lesson should usually be under 200 words. Include the symptom, scope, fix or correction, and evidence. Save a link/source instead of copying an entire article, transcript, or log. Use one file per discovery and search for duplicates first. The rule is a policy for agents, not a hard filesystem quota.
 
-Before saving, compare likely existing lessons by meaning. When overlap is over 90%, scope is the same, and no useful information is added, reuse the existing note instead of creating another. Rewording is not a new lesson. Preserve important differences in environment, versions, fixes, or evidence as a concise addition linked to the prior note. The percentage is an agent judgment; the MCP preview additionally reports a computed lexical word-overlap figure for same-scope notes as a hint, and only exact generated duplicates are automatically reused (see [MCP](mcp.md)). Lexical overlap is not meaning. Exact-duplicate maintenance remains a separate operation. `agent-memory maintain` also lists exact duplicates, stale verified notes and same-title conflicts without changing anything. To graduate a reviewed inbox lesson, preview `agent-memory maintain --promote inbox/NOTE.md`, then apply the plan ID with `--apply --plan`.
+Before saving, compare likely existing lessons by meaning. When overlap is over 90%, scope is the same, and no useful information is added, reuse the existing note instead of creating another. Rewording is not a new lesson. Preserve important differences in environment, versions, fixes, or evidence as a concise addition linked to the prior note. The percentage is an agent judgment; the MCP preview additionally reports a computed lexical word-overlap figure for same-scope notes as a hint, and only exact generated duplicates are automatically reused (see [MCP](mcp.md)). Lexical overlap is not meaning. Exact-duplicate maintenance remains a separate operation. `hivemind memory maintain` also lists exact duplicates, stale verified notes and same-title conflicts without changing anything. To graduate a reviewed inbox lesson, preview `hivemind memory maintain --promote inbox/NOTE.md`, then apply the plan ID with `--apply --plan`.
 
 ## Existing installations
 
-Updating the CLI refreshes no personal files by itself. Run `agent-memory setup` to refresh managed pointers. To replace the old startup-loading policy, explicitly opt into:
+Updating the CLI refreshes no personal files by itself. Run `hivemind memory setup` to refresh managed pointers. To replace the old startup-loading policy, explicitly opt into:
 
 ```sh
-agent-memory setup --upgrade-policy
+hivemind memory setup --upgrade-policy
 ```
 
 The preview identifies MEMORY.md, a local backup is saved, and topics/inbox are preserved. Review any custom policy text before replacing it.

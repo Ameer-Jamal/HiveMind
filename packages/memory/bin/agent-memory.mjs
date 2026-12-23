@@ -10,9 +10,9 @@ import { verifyLive } from '../src/verification.mjs';
 import { serveUI } from '../src/ui.mjs';
 
 const HELP = `
-  AGENT MEMORY · Learn once. Reuse across agents.
+  HIVEMIND MEMORY · Learn once. Reuse across agents.
 
-  Usage: agent-memory <command> [options]
+  Usage: hivemind memory <command> [options]
 
   setup                 Guided setup with a preview before writing
   ui                    Graphical setup, folder picker, diagnostics and tests
@@ -31,7 +31,7 @@ const HELP = `
   uninstall             Disconnect agents; keep every real memory note
 
   Setup options:
-    --memory-dir PATH   Knowledge folder (default: ~/AgentMemory)
+    --memory-dir PATH   Knowledge folder (default: ~/HiveMind/memory)
     --notes-dir PATH    Optional existing Markdown notes to consult
     --agents LIST      codex,claude,cursor,antigravity,opencode,copilot,windsurf,cline
     --hooks             Install prompt lookup hooks, disable automatic writes
@@ -60,13 +60,13 @@ const HELP = `
     --version           Show version
 
   Examples:
-    agent-memory setup
-    agent-memory setup --agents all --memory-dir "~/My Notes/Agent Memory" --dry-run
-    agent-memory doctor
-    agent-memory test
+    hivemind memory setup
+    hivemind memory setup --agents all --memory-dir "~/My Notes/HiveMind Memory" --dry-run
+    hivemind memory doctor
+    hivemind memory test
 
   Notes stay local. Your agent provider still handles its own model requests.
-  Docs: https://github.com/Ameer-Jamal/agent-memory#readme
+  Docs: https://github.com/Ameer-Jamal/HiveMind#readme
 `;
 
 function parse(argv) {
@@ -84,7 +84,7 @@ function parse(argv) {
       const value = argv[++i];
       if (!value || value.startsWith('--')) throw new Error(`--${key} needs a value. Put paths containing spaces in quotes.`);
       flags[key] = value;
-    } else throw new Error(`Unknown option: ${arg}. Run agent-memory --help.`);
+    } else throw new Error(`Unknown option: ${arg}. Run hivemind memory --help.`);
   }
   return { flags, positional };
 }
@@ -109,8 +109,8 @@ async function main() {
   if (flags.help || !positional.length) { console.log(HELP); return; }
   const [cmd, sub] = positional;
   const commands = ['setup', 'ui', 'doctor', 'instructions', 'test', 'uninstall', 'search', 'show', 'maintain', 'project', 'verify', 'mcp', 'mcp-config'];
-  if (!commands.includes(cmd)) throw new Error(`Unknown command: ${cmd}. Run agent-memory --help.`);
-  if (positional.length > (['test', 'instructions', 'search', 'show', 'project'].includes(cmd) ? 2 : 1)) throw new Error('Unexpected extra arguments. Run agent-memory --help.');
+  if (!commands.includes(cmd)) throw new Error(`Unknown command: ${cmd}. Run hivemind memory --help.`);
+  if (positional.length > (['test', 'instructions', 'search', 'show', 'project'].includes(cmd) ? 2 : 1)) throw new Error('Unexpected extra arguments. Run hivemind memory --help.');
   const setupOnly = ['memory-dir', 'notes-dir', 'agents', 'hooks', 'hook-capture', 'no-hooks', 'allow-capture', 'upgrade-policy'];
   if (cmd !== 'setup' && setupOnly.some(k => flags[k] !== undefined)) throw new Error('Folder, agent, and capture options belong to the setup command.');
   if (flags['dry-run'] && !['setup', 'uninstall', 'project', 'maintain'].includes(cmd)) throw new Error('--dry-run is supported for setup, project, maintenance and uninstall only.');
@@ -119,11 +119,11 @@ async function main() {
   if (['mcp', 'mcp-config'].includes(cmd) && Object.keys(flags).some(k => !['allow-write', ...(cmd === 'mcp-config' ? ['json'] : [])].includes(k))) throw new Error('Use mcp or mcp-config with --allow-write only (--json is accepted for mcp-config).');
   const ctx = context();
   if (cmd === 'mcp-config') {
-    console.log(JSON.stringify({ mcpServers: { 'agent-memory': { command: process.execPath, args: [fileURLToPath(import.meta.url), 'mcp', ...(flags['allow-write'] ? ['--allow-write'] : [])], env: { AGENT_MEMORY_CONFIG_DIR: ctx.configDir } } } }, null, 2));
+    console.log(JSON.stringify({ mcpServers: { 'hivemind-memory': { command: process.execPath, args: [fileURLToPath(import.meta.url), 'mcp', ...(flags['allow-write'] ? ['--allow-write'] : [])], env: { AGENT_MEMORY_CONFIG_DIR: ctx.configDir } } } }, null, 2));
     return;
   }
   if (cmd === 'mcp') {
-    if (flags.json || flags.yes || flags.live || flags.port || flags['no-open']) throw new Error('Use agent-memory mcp [--allow-write]; stdout is reserved for MCP.');
+    if (flags.json || flags.yes || flags.live || flags.port || flags['no-open']) throw new Error('Use hivemind memory mcp [--allow-write]; stdout is reserved for MCP.');
     const { startMemoryMcp } = await import('../src/mcp.mjs');
     const server = startMemoryMcp(ctx, { allowWrite: Boolean(flags['allow-write']) });
     const stop = () => server.close().catch(() => { process.exitCode = 1; });
@@ -143,10 +143,10 @@ async function main() {
       const opts = options(flags);
       if (process.stdin.isTTY && !flags.json && !flags.yes && !flags['dry-run']) {
         const previous = load(ctx);
-        console.log('\n  Agent Memory\n  A shared notebook for your coding agents. Obsidian is optional.\n');
+        console.log('\n  HiveMind Memory\n  A shared notebook for your coding agents. Obsidian is optional.\n');
         const vaults = discoverObsidian(ctx);
         if (vaults.length) console.log('  Found Obsidian vaults (optional):\n' + vaults.map(v => `    ${v}`).join('\n') + '\n  Use a new subfolder inside a vault, or any ordinary folder.\n');
-        opts.memoryDir ||= await ask('Where should your memory live?', previous?.memoryDir || path.join(ctx.home, 'AgentMemory'));
+        opts.memoryDir ||= await ask('Where should your memory live?', previous?.memoryDir || path.join(ctx.home, 'HiveMind', 'memory'));
         opts.agents ||= (await ask('Which agents? Comma-separated names', detect(ctx).join(',') || AGENTS.join(','))).split(',').map(s => s.trim());
         if (opts.agents.includes('all')) opts.agents = AGENTS;
         if (!opts.notesDir) opts.notesDir = await ask('Existing Markdown notes folder (optional)', previous?.notesDir || '');
@@ -169,7 +169,7 @@ async function main() {
       install(ctx, opts);
       console.log('\n  Installed. Your existing instructions were preserved.\n  Start fresh agent chats after completing these steps:\n');
       for (const c of doctor(ctx).checks.filter(c => c.status === 'manual' || c.status === 'warn')) console.log(`  → ${c.label}`);
-      console.log('\n  Next: agent-memory test\n');
+      console.log('\n  Next: hivemind memory test\n');
     } else if (cmd === 'doctor') {
       const d = doctor(ctx);
       if (flags.json) output(d);
@@ -203,7 +203,7 @@ async function main() {
         const opts = { archiveDuplicates: Boolean(flags['archive-duplicates']), reindex: Boolean(flags.reindex), promote: flags.promote };
         const result = flags['dry-run'] ? maintenance(ctx, opts).summary : previewMaintenance(ctx, opts);
         output(result);
-        if (!flags.json) console.log(`\nNothing changed in your notes. To apply reviewed actions: agent-memory maintain --apply --plan ${result.planId}`);
+        if (!flags.json) console.log(`\nNothing changed in your notes. To apply reviewed actions: hivemind memory maintain --apply --plan ${result.planId}`);
       }
     } else if (cmd === 'project') {
       if (!['add', 'remove', 'list'].includes(sub)) throw new Error('Choose project add, remove, or list.');
@@ -224,7 +224,7 @@ async function main() {
       if (flags.json) throw new Error('The UI prints a private local URL; use other commands for JSON automation.');
       const port = Number(flags.port || 0); if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('Choose a port between 0 and 65535.');
       const ui = await serveUI(ctx, { port, open: !flags['no-open'] });
-      console.log(`\n  Agent Memory · local setup\n  ${ui.url}\n\n  This private loopback UI closes after 15 idle minutes. Press Ctrl+C to stop.\n`);
+      console.log(`\n  HiveMind Memory · local setup\n  ${ui.url}\n\n  This private loopback UI closes after 15 idle minutes. Press Ctrl+C to stop.\n`);
       process.once('SIGINT', () => ui.server.close()); process.once('SIGTERM', () => ui.server.close());
     } else if (cmd === 'uninstall') {
       const plan = planUninstall(ctx);
@@ -243,11 +243,11 @@ async function main() {
       if (!sub || sub === 'prepare') {
         const p = prepareTest(ctx, { agent: flags.agent });
         if (flags.json) output(p);
-        else console.log(`\n  Test prepared. Start a fresh agent chat.\n\n  1. Paste this read prompt (the answer is intentionally hidden):\n\n${p.readPrompt}\n\n  2. Paste this capture prompt:\n\n${p.writePrompt}\n\n  3. Run agent-memory test check and paste ONLY the returned preflight phrase.\n  4. Run agent-memory test clean afterwards.\n\n  Repeat per agent. To test sharing, use another fresh agent for step 1.\n  This CLI does not launch models or spend provider credits.\n`);
+        else console.log(`\n  Test prepared. Start a fresh agent chat.\n\n  1. Paste this read prompt (the answer is intentionally hidden):\n\n${p.readPrompt}\n\n  2. Paste this capture prompt:\n\n${p.writePrompt}\n\n  3. Run hivemind memory test check and paste ONLY the returned preflight phrase.\n  4. Run hivemind memory test clean afterwards.\n\n  Repeat per agent. To test sharing, use another fresh agent for step 1.\n  This CLI does not launch models or spend provider credits.\n`);
       } else if (sub === 'check') {
         const answer = flags.answer || await ask('Paste ONLY the exact preflight phrase returned by your agent');
         const r = checkTest(ctx, answer);
-        if (flags.json) output(r); else console.log(`\n  Read: ${r.read ? 'PASS' : 'FAIL — exact phrase did not match'}\n  Write: ${r.write ? 'PASS — test-only lesson found on disk' : 'FAIL — no new matching test-only lesson found'}\n  ${r.note}\n  Next: agent-memory test clean\n`);
+        if (flags.json) output(r); else console.log(`\n  Read: ${r.read ? 'PASS' : 'FAIL — exact phrase did not match'}\n  Write: ${r.write ? 'PASS — test-only lesson found on disk' : 'FAIL — no new matching test-only lesson found'}\n  ${r.note}\n  Next: hivemind memory test clean\n`);
         if (!r.ok) process.exitCode = 1;
       } else if (sub === 'clean') {
         if (!await confirm('Remove only unchanged, identified test files?')) { console.log('Cancelled.'); return; }
