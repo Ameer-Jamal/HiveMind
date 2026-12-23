@@ -1,0 +1,17 @@
+.venv/
+__pycache__/
+*.py[cod]
+config.mac.json
+config.local*
+.env*
+!config.example.json
+*.sqlite*
+*.db*
+*.log
+*.jsonl
+*token*
+backups/
+*.zip
+*.png
+*.jpg
+.DS_Store
