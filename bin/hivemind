@@ -1,118 +1,237 @@
-#!/usr/bin/env bash
-# HiveMind — one local entry point for memory, dispatch, snooze, RepoLens, and the gateway.
-set -euo pipefail
+#!/usr/bin/env python3
+"""HiveMind component manager. No client settings are changed implicitly."""
+import fcntl
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
 
-SOURCE="${BASH_SOURCE[0]}"
-while [ -h "$SOURCE" ]; do
-  DIR="$(cd -P "$(dirname "$SOURCE")" && pwd)"
-  SOURCE="$(readlink "$SOURCE")"
-  [[ "$SOURCE" != /* ]] && SOURCE="$DIR/$SOURCE"
-done
-ROOT="$(cd -P "$(dirname "$SOURCE")/.." && pwd)"
+ROOT = Path(__file__).resolve().parents[1]
+HOME = Path(os.getenv("HIVEMIND_HOME", "~/.local/share/hivemind")).expanduser().resolve()
+STATE = HOME / "state.json"
+MANIFEST = ROOT / "components.json"
+LOCK = ROOT / "components.lock.json"
+HELP = """hivemind install [NAME] | update [NAME] | rollback NAME
+         enable NAME | disable NAME | status | doctor
+         client-config | gateway-config | serve | workflow pr-fix
+         NAME [ARGS...] | repolens-install [ARGS...]
+install uses locked commits. update builds current upstream HEAD locally.
+See components.json for names. No automatic client registration."""
 
-MEMORY="$ROOT/packages/memory/bin/agent-memory.mjs"
-DISPATCH="$ROOT/packages/dispatch/dist/src/cli.js"
-SNOOZE="$ROOT/packages/snooze/.venv/bin/snooze-mcp"
-GATEWAY_PY="$ROOT/packages/gateway/.venv/bin/python"
-REPOLENS="$ROOT/packages/repolens/.venv/bin/repolens-mcp"
-REPOLENS_INSTALL="$ROOT/packages/repolens/.venv/bin/repolens-install-mcp"
 
-die() { printf 'hivemind: %s\n' "$1" >&2; exit 1; }
+def read(path, default=None):
+    if default is not None and not path.exists():
+        return default
+    return json.loads(path.read_text())
 
-need_memory() { [[ -f "$MEMORY" ]] || die "memory package is missing"; }
-need_dispatch() { [[ -f "$DISPATCH" ]] || die "dispatch is not built. Run: hivemind install"; }
-need_snooze() { [[ -x "$SNOOZE" ]] || die "snooze is not installed. Run: hivemind install"; }
-need_repolens() { [[ -x "$REPOLENS" ]] || die "RepoLens MCP is not installed. Run: hivemind install"; }
 
-cmd_install() {
-  echo "Installing HiveMind memory"
-  (cd "$ROOT/packages/memory" && npm ci --ignore-scripts)
-  echo "Installing HiveMind dispatch"
-  (cd "$ROOT/packages/dispatch" && npm ci && npm run build)
-  echo "Installing HiveMind snooze"
-  python3 -m venv "$ROOT/packages/snooze/.venv"
-  "$ROOT/packages/snooze/.venv/bin/python" -m pip install -e "$ROOT/packages/snooze"
-  echo "Installing HiveMind gateway"
-  python3 -m venv "$ROOT/packages/gateway/.venv"
-  "$ROOT/packages/gateway/.venv/bin/python" -m pip install -r "$ROOT/packages/gateway/requirements.txt"
-  echo "Installing HiveMind RepoLens MCP"
-  python3 -m venv "$ROOT/packages/repolens/.venv"
-  "$ROOT/packages/repolens/.venv/bin/python" -m pip install -e "$ROOT/packages/repolens"
-  echo "HiveMind is installed. Next: hivemind memory setup && hivemind dispatch setup"
+def save(state):
+    with tempfile.NamedTemporaryFile("w", dir=HOME, delete=False) as file:
+        json.dump(state, file, indent=2)
+    os.replace(file.name, STATE)
+
+
+def build(name, spec, ref):
+    if not re.fullmatch("[0-9a-f]{40}", ref):
+        raise ValueError(f"{name}: missing or invalid commit")
+    folder = Path(tempfile.mkdtemp(prefix=name + "-", dir=HOME))
+
+    def run(*cmd):
+        subprocess.run(cmd, cwd=folder, check=True, stdout=sys.stderr)
+
+    try:
+        run("git", "init", "-q")
+        snapshot = spec.get("snapshot", {})
+        public = name == "gateway" and ref == snapshot.get("for")
+        if public and os.environ.get("HIVEMIND_PUBLIC_GATEWAY", "1") == "1":
+            # Same audited code as the private upstream pin, published in HiveMind.
+            run("git", "fetch", "-q", "--depth=1", "--", snapshot["repo"], snapshot["commit"])
+            run("git", "read-tree", "--reset", "-u", snapshot["commit"] + ":packages/gateway")
+        else:
+            run("git", "fetch", "-q", "--depth=1", "--", spec["repo"], ref)
+            run("git", "checkout", "-q", "--detach", ref)
+        kind = spec["build"]
+        if kind in ("node", "typescript"):
+            run("npm", "ci", *(["--ignore-scripts", "--omit=dev"] if kind == "node" else []))
+            if kind == "typescript":
+                run("npm", "run", "build")
+        elif kind in ("python", "gateway"):
+            if kind == "gateway":
+                run("git", "apply", str(ROOT / "gateway-discovery.patch"))
+            run(sys.executable, "-m", "venv", ".venv")
+            deps = ["-r", "requirements.txt"] if kind == "gateway" else ["-e", ".", "mcp<2"]
+            run(".venv/bin/python", "-m", "pip", "install", "-q", *deps)
+            if kind == "gateway":
+                run(".venv/bin/python", "-c", "from gateway import make_discovery_server")
+        elif kind != "none":
+            raise ValueError(f"unknown build type {kind}")
+        entry = dict(path=str(folder), commit=ref, run=spec["run"], args=spec.get("args", []))
+        command(entry)
+        return entry
+    except BaseException:
+        shutil.rmtree(folder, ignore_errors=True)
+        raise
+
+
+def command(entry):
+    root = Path(entry["path"])
+    argv = entry["run"].copy()
+    if "/" in argv[0]:
+        argv[0] = str(root / argv[0])
+    if not root.is_dir() or not shutil.which(argv[0]):
+        raise ValueError("missing installation or executable")
+    if argv[0] in ("node", "python3") or argv[0].endswith("/python"):
+        argv[1] = str(root / argv[1])
+        if not Path(argv[1]).is_file():
+            raise ValueError(f"missing {argv[1]}")
+    return argv
+
+
+def enabled(name):
+    return state.get(name, {}).get("enabled", specs[name].get("enabled", False))
+
+
+def active(name):
+    if not enabled(name) or not state.get(name, {}).get("current"):
+        raise ValueError(f"{name} disabled or missing. Run hivemind enable {name}")
+    return state[name]["current"]
+
+
+def change(action, name):
+    spec = specs[name]
+    record = state.setdefault(name, {})
+    if action == "disable":
+        record["enabled"] = False
+    elif action == "rollback":
+        if not record.get("previous"):
+            raise ValueError("no previous installation")
+        command(record["previous"])
+        record["previous"], record["current"] = record["current"], record["previous"]
+    else:
+        if action != "enable" or not record.get("current"):
+            if action == "update":
+                result = subprocess.check_output(["git", "ls-remote", "--", spec["repo"], "HEAD"], text=True)
+                if not result.strip():
+                    raise ValueError("upstream HEAD unavailable")
+                ref = result.split()[0]
+            else:
+                ref = pins.get(name, "")
+            new = build(name, spec, ref)
+            record["previous"] = record.get("current")
+            record["current"] = new
+        if action == "enable":
+            record["enabled"] = True
+    save(state)
+
+
+READS = {
+    "memory": ("agent-memory", "memory_search memory_read memory_refresh"),
+    "dispatch": ("agent-dispatcher", "usage_status"),
+    "snooze": ("snooze", "list_jobs get_job read_events scheduler_health"),
+    "repolens": ("repolens", "get_active_context get_selected_repositories list_repositories"),
+    "relayops": ("relayops", "relayops_get_status"),
 }
 
-cmd_doctor() {
-  local status=0
-  need_memory
-  node "$MEMORY" doctor || status=$?
-  if [[ -f "$DISPATCH" ]]; then
-    node "$DISPATCH" doctor || status=$?
-  else
-    echo "dispatch is not built. Run: hivemind install" >&2
-    status=1
-  fi
-  if [[ -x "$SNOOZE" ]]; then
-    "$SNOOZE" --version || status=$?
-  else
-    echo "snooze is not installed. Run: hivemind install" >&2
-    status=1
-  fi
-  if [[ -x "$REPOLENS" ]]; then
-    "$REPOLENS" --help >/dev/null || status=$?
-  else
-    echo "RepoLens MCP is not installed. Run: hivemind install" >&2
-    status=1
-  fi
-  exit "$status"
-}
 
-usage() {
-  cat <<'EOF'
-HiveMind — memory, dispatch, snooze, and RepoLens for the coding agents you already use.
+def config(gateway, local=False):
+    servers = {}
+    for name in specs:
+        if name == "gateway" or not enabled(name) or not state.get(name, {}).get("current"):
+            continue
+        entry = active(name)
+        key = READS.get(name, (name,))[0]
+        block = {"command": str(Path(__file__).resolve()), "args": [name, *entry["args"]]}
+        block["env"] = {"HIVEMIND_HOME": str(HOME)}
+        if gateway:
+            if name in READS:
+                block["read_tools"] = READS[name][1].split()
+            elif local and specs[name].get("local_read_tools"):
+                key = "local-" + name
+                block["read_tools"] = specs[name]["local_read_tools"]
+            else:
+                continue
+        if key in servers:
+            raise ValueError(f"duplicate MCP name {key}")
+        servers[key] = block
+    return {"mode": "read-only", "discovery": True, "servers": servers} if gateway else {"mcpServers": servers}
 
-Usage: hivemind <command> [arguments]
 
-  install                 Install memory, dispatch, snooze, RepoLens MCP, and the gateway
-  doctor                  Check memory, dispatch, snooze, and RepoLens MCP
-  memory <args>           Shared Markdown notebook
-  dispatch <args>         Hand work to the subscription that fits
-  snooze <args>           Wait on a timer, file, or command without model calls
-  repolens <args>         Repository and pull-request MCP server (stdio)
-  repolens-install <args> Register the RepoLens MCP server with a local client
-  gateway                 Start the private local gateway (loopback by default)
+def main(action="help", *args):
+    if action in ("help", "--help", "-h"):
+        print(HELP)
+    elif action in ("install", "update", "enable", "disable", "rollback"):
+        if len(args) > 1 or (not args and action not in ("install", "update")):
+            raise ValueError(HELP)
+        names = args or [n for n in specs if enabled(n)]
+        failed = False
+        for name in names:
+            try:
+                if name not in specs or not re.fullmatch("[a-z][a-z0-9_-]*", name):
+                    raise ValueError("unknown component")
+                change(action, name)
+                print(action, name, "OK")
+            except (ValueError, OSError, KeyError, subprocess.CalledProcessError) as exc:
+                print(name, exc, file=sys.stderr)
+                failed = True
+        return int(failed)
+    elif action in ("status", "doctor"):
+        failed = False
+        for name in specs:
+            if not enabled(name):
+                print(name, "disabled")
+                continue
+            try:
+                entry = active(name)
+                command(entry)
+                print(name, entry["commit"], entry["path"])
+                if action == "doctor" and name in ("memory", "dispatch"):
+                    subprocess.run(command(entry) + ["doctor"], check=True)
+            except (ValueError, OSError, subprocess.CalledProcessError) as exc:
+                print(name, exc)
+                failed = True
+        return int(failed and action == "doctor")
+    elif action in ("client-config", "gateway-config"):
+        print(json.dumps(config(action == "gateway-config"), indent=2))
+    elif action == "serve":
+        entry = active("gateway")
+        python = command(entry)[0]
+        servers = config(True, local=True)["servers"]
+        if "repolens" in servers:
+            repos = read(HOME / "repositories.json", [])
+            if repos:
+                servers["repolens"]["allowed_repositories"] = repos
+                servers["repolens"]["read_tools"].extend([
+                    "get_pr_context", "get_pr_diff", "get_pr_ci_status",
+                    "get_pipeline_run", "get_pipeline_log",
+                ])
+        os.environ["HIVEMIND_SERVERS"] = json.dumps(servers)
+        os.execv(python, [python, str(ROOT / "stdio_server.py"), entry["path"]])
+    elif action == "workflow" and args == ("pr-fix",):
+        print((ROOT / "workflows/pr-fix.md").read_text())
+    else:
+        name = "repolens" if action == "repolens-install" else action
+        if name not in specs:
+            raise ValueError(HELP)
+        entry = active(name)
+        argv = command(entry)
+        if action == "repolens-install":
+            argv = [str(Path(entry["path"]) / ".venv/bin/repolens-install-mcp")]
+        if name == "gateway":
+            os.environ.setdefault("GATEWAY_CONFIG", str(HOME / "gateway.json"))
+        os.execvp(argv[0], [*argv, *args])
 
-Examples:
-  hivemind install
-  hivemind memory setup
-  hivemind memory search "java local runner" --json
-  hivemind dispatch doctor
-  hivemind snooze --help
-  hivemind repolens-install --help
-EOF
-}
 
-main() {
-  local cmd="${1:-}"
-  if [[ $# -gt 0 ]]; then shift; fi
-  case "$cmd" in
-    install) cmd_install "$@" ;;
-    doctor) cmd_doctor "$@" ;;
-    memory) need_memory; exec node "$MEMORY" "$@" ;;
-    dispatch) need_dispatch; exec node "$DISPATCH" "$@" ;;
-    snooze) need_snooze; exec "$SNOOZE" "$@" ;;
-    repolens) need_repolens; exec "$REPOLENS" "$@" ;;
-    repolens-install)
-      [[ -x "$REPOLENS_INSTALL" ]] || die "RepoLens MCP is not installed. Run: hivemind install"
-      exec "$REPOLENS_INSTALL" "$@"
-      ;;
-    gateway)
-      [[ -x "$GATEWAY_PY" ]] || die "gateway is not installed. Run: hivemind install"
-      cd "$ROOT/packages/gateway"
-      exec "$GATEWAY_PY" gateway.py "$@"
-      ;;
-    ""|-h|--help|help) usage ;;
-    *) die "unknown command: $cmd. Run: hivemind --help" ;;
-  esac
-}
-
-main "$@"
+if __name__ == "__main__":
+    try:
+        HOME.mkdir(parents=True, exist_ok=True, mode=0o700)
+        with (HOME / ".lock").open("a") as lock:
+            if sys.argv[1:2] and sys.argv[1] in ("install", "update", "enable", "disable", "rollback"):
+                fcntl.flock(lock, fcntl.LOCK_EX)
+            specs, pins, state = read(MANIFEST), read(LOCK), read(STATE, {})
+            sys.exit(main(*sys.argv[1:]))
+    except (ValueError, KeyError, OSError) as error:
+        sys.exit(f"hivemind: {error}")

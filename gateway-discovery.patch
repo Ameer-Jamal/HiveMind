@@ -1,0 +1,462 @@
+diff --git a/README.md b/README.md
+index 26cd02c..ca793b5 100644
+--- a/README.md
++++ b/README.md
+@@ -41,6 +41,27 @@ Supported overrides: `GATEWAY_HOST`, `GATEWAY_PORT`, `GATEWAY_CONFIG`, `GATEWAY_
+
+ Use `/health` for authenticated health checks and `/mcp/SERVER_NAME` for Streamable HTTP MCP. See `client/http_client.py --help` for the client, including supported private Muse tunnel proxy routing. Do not disable certificate or authentication checks to connect.
+
++## Dynamic tool discovery (optional)
++
++By default every configured server has its own `/mcp/SERVER_NAME` endpoint listing its approved tools. To expose one small tool surface instead, set the top-level `discovery` flag in the gateway JSON config:
++
++```json
++{
++  "mode": "read-only",
++  "discovery": true,
++  "servers": { "...": "unchanged server entries" }
++}
++```
++
++When `discovery` is `true` (it must be a JSON boolean; it defaults to `false`):
++
++- The only MCP endpoint is `/mcp/discovery`. Per-server endpoints return 404. `/health` stays the same and adds `"discovery": true`.
++- MCP clients see only two tools:
++  - `search_tools` takes an optional `query` (keywords matched against the server name, tool name, description and argument names; empty lists everything), plus optional `server` and `limit` (1–50, default 10). It returns matching `server`, `tool`, `description` and `inputSchema` entries, plus an `unavailable` list of backends that are reconnecting or failed to list tools.
++  - `call_tool` takes `server`, `tool` and optional `arguments`. The tool must be one that server currently exposes. Arguments are validated against its `inputSchema`, then handled by the same allowlists, repository and dispatcher-ownership scoping, approval or direct-mode receipts, and `gateway_request_id`/`gateway_write_status` rules as the per-server endpoints.
++- Only reviewed `read_tools`/`write_tools` are searchable. Unreviewed downstream tools are never listed or callable.
++- If one backend is unavailable, search still returns results from the others and lists that backend under `unavailable`. Calls to it return an error that names the server.
++
+ ## Tests
+
+ ```sh
+diff --git a/gateway.py b/gateway.py
+index 9c1734e..bd3f92c 100644
+--- a/gateway.py
++++ b/gateway.py
+@@ -14,6 +14,7 @@ from contextlib import AsyncExitStack
+ from pathlib import Path, PurePosixPath
+
+ import anyio
++import jsonschema
+ import uvicorn
+ from mcp import ClientSession, StdioServerParameters
+ from mcp.client.stdio import stdio_client
+@@ -388,44 +389,161 @@ def coordinator_instructions(downstream):
+     return behavior
+
+
++def exposed_tools(downstream):
++    """Tools one downstream exposes to MCP clients, with gateway write schemas applied."""
++    tools=[]
++    local=[]
++    if downstream.name=='agent-dispatcher':
++        local=[Tool(name='wait_task',description='Wait up to 30 seconds for a gateway-owned task without model polling.',inputSchema={'type':'object','properties':{'taskId':{'type':'string'},'timeout_seconds':{'type':'number','minimum':0,'maximum':30}},'required':['taskId'],'additionalProperties':False}),
++               Tool(name='finish_task',description='Apply a completed gateway-owned worker patch, optionally commit its files and push the current branch to origin when requested. Preserves unrelated user changes.',inputSchema={'type':'object','properties':{'taskId':{'type':'string'},'commit':{'type':'boolean'},'push':{'type':'boolean'},'message':{'type':'string'}},'required':['taskId'],'additionalProperties':False})]
++    local=[tool for tool in local if tool.name in downstream.allowed]
++    for tool in downstream.tools+local:
++        if downstream.dispatcher_scope:
++            tool=tool.model_copy(update={'inputSchema':downstream.dispatcher_scope.tool_schema(tool.name,tool.inputSchema)})
++            if tool.name=='list_tasks':tool=tool.model_copy(update={'outputSchema':None})
++        if tool.name in downstream.write_tools:
++            schema=json.loads(json.dumps(tool.inputSchema))
++            schema.setdefault('properties',{})['gateway_request_id']={
++                'type':'string','format':'uuid','description':'Stable UUID for this action; reuse on retry, never change its arguments.'}
++            schema['required']=list(schema.get('required',[]))+['gateway_request_id']
++            # The immediate result is a pending approval receipt, not the downstream output.
++            tool=tool.model_copy(update={'inputSchema':schema,'outputSchema':None,
++                'description':(tool.description or '')+(' Executes automatically with durable duplicate protection; gateway_write_status reads the result. No local approval is needed.' if downstream.mode=='direct' else ' Queues local Mac approval of exact arguments. Does not execute immediately. Poll gateway_write_status; never claim success from a pending receipt.')})
++        tools.append(tool)
++    if downstream.approvals:
++        tools.append(Tool(name='gateway_write_status',description='Read the status/result of a queued write. Never approves or retries a write.',
++            inputSchema={'type':'object','properties':{'request_id':{'type':'string'}},'required':['request_id'],'additionalProperties':False}))
++    return tools
++
++
++async def invoke(downstream, name, arguments):
++    try:
++        return await downstream.call(name, arguments or {})
++    except ValueError as error:
++        return text_result(str(error), True)
++    except Exception as error:
++        return text_result('Downstream unavailable or timed out: ' + type(error).__name__, True)
++
++
+ def make_server(downstream):
+     instructions=coordinator_instructions(downstream)
+     server = Server('muse-gateway-' + downstream.name, version='0.5.0',instructions=instructions)
+
+     @server.list_tools()
+     async def list_tools():
+-        tools=[]
+-        local=[]
+-        if downstream.name=='agent-dispatcher':
+-            local=[Tool(name='wait_task',description='Wait up to 30 seconds for a gateway-owned task without model polling.',inputSchema={'type':'object','properties':{'taskId':{'type':'string'},'timeout_seconds':{'type':'number','minimum':0,'maximum':30}},'required':['taskId'],'additionalProperties':False}),
+-                   Tool(name='finish_task',description='Apply a completed gateway-owned worker patch, optionally commit its files and push the current branch to origin when requested. Preserves unrelated user changes.',inputSchema={'type':'object','properties':{'taskId':{'type':'string'},'commit':{'type':'boolean'},'push':{'type':'boolean'},'message':{'type':'string'}},'required':['taskId'],'additionalProperties':False})]
+-        local=[tool for tool in local if tool.name in downstream.allowed]
+-        for tool in downstream.tools+local:
+-            if downstream.dispatcher_scope:
+-                tool=tool.model_copy(update={'inputSchema':downstream.dispatcher_scope.tool_schema(tool.name,tool.inputSchema)})
+-                if tool.name=='list_tasks':tool=tool.model_copy(update={'outputSchema':None})
+-            if tool.name in downstream.write_tools:
+-                schema=json.loads(json.dumps(tool.inputSchema))
+-                schema.setdefault('properties',{})['gateway_request_id']={
+-                    'type':'string','format':'uuid','description':'Stable UUID for this action; reuse on retry, never change its arguments.'}
+-                schema['required']=list(schema.get('required',[]))+['gateway_request_id']
+-                # The immediate result is a pending approval receipt, not the downstream output.
+-                tool=tool.model_copy(update={'inputSchema':schema,'outputSchema':None,
+-                    'description':(tool.description or '')+(' Executes automatically with durable duplicate protection; gateway_write_status reads the result. No local approval is needed.' if downstream.mode=='direct' else ' Queues local Mac approval of exact arguments. Does not execute immediately. Poll gateway_write_status; never claim success from a pending receipt.')})
+-            tools.append(tool)
+-        if downstream.approvals:
+-            tools.append(Tool(name='gateway_write_status',description='Read the status/result of a queued write. Never approves or retries a write.',
+-                inputSchema={'type':'object','properties':{'request_id':{'type':'string'}},'required':['request_id'],'additionalProperties':False}))
+-        return tools
++        return exposed_tools(downstream)
+
+     @server.call_tool()
+     async def call_tool(name, arguments):
++        return await invoke(downstream, name, arguments)
++    return server
++
++
++DISCOVERY_PATH='discovery'
++SEARCH_LIMIT=50
++
++
++def _normalize(text):
++    return text.casefold().replace('_',' ').replace('-',' ')
++
++
++def _search_text(server, tool):
++    properties=(tool.inputSchema or {}).get('properties') or {}
++    return _normalize(' '.join([server, tool.name, tool.description or '', *map(str, properties)]))
++
++
++def discovery_catalog(downstreams, server=None):
++    """Approved tools per backend. A failing or unavailable backend never hides the others."""
++    catalog, unavailable = [], []
++    for name, downstream in downstreams.items():
++        if server and name!=server:
++            continue
+         try:
+-            return await downstream.call(name, arguments or {})
+-        except ValueError as error:
+-            return text_result(str(error), True)
++            health=downstream.health()
++            if not health['up']:
++                unavailable.append({'server':name,'connection':health['connection'],'error':downstream.error or 'Unavailable'})
++            catalog.extend((name, tool) for tool in exposed_tools(downstream))
+         except Exception as error:
+-            return text_result('Downstream unavailable or timed out: ' + type(error).__name__, True)
++            unavailable.append({'server':name,'connection':'error','error':type(error).__name__})
++    return catalog, unavailable
++
++
++def search_tools(downstreams, arguments):
++    query=arguments.get('query','')
++    server=arguments.get('server')
++    limit=arguments.get('limit',10)
++    if not isinstance(query,str) or len(query)>500:raise ValueError('query must be a string of at most 500 characters.')
++    if server is not None and server not in downstreams:raise ValueError('Unknown server.')
++    if type(limit) is not int or not 1<=limit<=SEARCH_LIMIT:raise ValueError(f'limit must be an integer from 1 to {SEARCH_LIMIT}.')
++    catalog, unavailable = discovery_catalog(downstreams, server)
++    terms=_normalize(query).split()
++    scored=[]
++    for index,(name,tool) in enumerate(catalog):
++        text=_search_text(name,tool)
++        hits=sum(term in text for term in terms)
++        if terms and not hits:continue
++        exact=sum(term in _normalize(tool.name) for term in terms)
++        scored.append((-(hits*2+exact),index,name,tool))
++    scored.sort(key=lambda item:item[:2])
++    matches=[{'server':name,'tool':tool.name,'description':tool.description or '',
++              'inputSchema':tool.inputSchema} for _,_,name,tool in scored[:limit]]
++    return {'query':query,'total':len(scored),'tools':matches,'unavailable':unavailable}
++
++
++def discovery_tools():
++    return [Tool(name='search_tools',description='Search approved gateway tools and their input schemas by keyword. Returns server, tool, description and inputSchema for each match, and lists unavailable backends. Run a match with call_tool.',
++                 inputSchema={'type':'object','properties':{'query':{'type':'string','description':'Keywords matched against server, tool name, description and argument names. Empty lists all.'},
++                              'server':{'type':'string','description':'Optional server name filter.'},
++                              'limit':{'type':'integer','minimum':1,'maximum':SEARCH_LIMIT}},'additionalProperties':False}),
++            Tool(name='call_tool',description='Call one approved tool returned by search_tools. Arguments are validated against that tool\'s inputSchema. Writes keep their approval receipts and gateway_request_id rules.',
++                 inputSchema={'type':'object','properties':{'server':{'type':'string'},'tool':{'type':'string'},
++                              'arguments':{'type':'object'}},'required':['server','tool'],'additionalProperties':False})]
++
++
++async def discovery_call(downstreams, arguments):
++    server, name = arguments.get('server'), arguments.get('tool')
++    tool_arguments=arguments.get('arguments') or {}
++    if not isinstance(server,str) or server not in downstreams:
++        return text_result('Unknown server.', True)
++    if not isinstance(tool_arguments,dict):
++        return text_result('arguments must be an object.', True)
++    downstream=downstreams[server]
++    try:
++        listed={tool.name:tool for tool in exposed_tools(downstream)}
++    except Exception as error:
++        return text_result(f'Server {server} unavailable: {type(error).__name__}', True)
++    tool=listed.get(name) if isinstance(name,str) else None
++    if tool is None:
++        if not downstream.health()['up']:
++            return text_result(f'Server {server} unavailable: {downstream.error or "Unavailable"}', True)
++        return text_result('Tool is not allowed; client approval headers cannot enable it.', True)
++    try:
++        jsonschema.validate(instance=tool_arguments, schema=tool.inputSchema)
++    except jsonschema.ValidationError as error:
++        return text_result(f'Input validation error: {error.message}', True)
++    return await invoke(downstream, name, tool_arguments)
++
++
++def make_discovery_server(downstreams):
++    instructions=('This gateway uses dynamic tool discovery. Use search_tools to find approved tools and schemas, then call_tool with server, tool and arguments. '
++                  +' '.join(dict.fromkeys(coordinator_instructions(d) for d in downstreams.values())))
++    server=Server('muse-gateway-discovery', version='0.5.0', instructions=instructions)
++
++    @server.list_tools()
++    async def list_tools():
++        return discovery_tools()
++
++    @server.call_tool()
++    async def call_tool(name, arguments):
++        arguments=arguments or {}
++        if name=='search_tools':
++            try:
++                return text_result(search_tools(downstreams, arguments))
++            except ValueError as error:
++                return text_result(str(error), True)
++        if name=='call_tool':
++            return await discovery_call(downstreams, arguments)
++        return text_result('Unknown tool. Use search_tools and call_tool.', True)
+     return server
+
+
+@@ -467,13 +585,17 @@ async def main_async():
+     downstreams = {name: Downstream(name, spec,mode=mode,approvals=approvals) for name, spec in config['servers'].items()}
+     token = load_token(Path(os.environ.get('GATEWAY_TOKEN_FILE', Path.home() / '.config/muse-mac-gateway/token')))
+     await asyncio.gather(*(d.start() for d in downstreams.values()))
+-    managers = {name: StreamableHTTPSessionManager(app=make_server(d), stateless=True,
+-                json_response=False) for name, d in downstreams.items()}
++    discovery=config.get('discovery',False)
++    if type(discovery) is not bool:raise ValueError('discovery must be true or false.')
++    servers=({DISCOVERY_PATH: make_discovery_server(downstreams)} if discovery
++             else {name: make_server(d) for name, d in downstreams.items()})
++    managers = {name: StreamableHTTPSessionManager(app=server, stateless=True,
++                json_response=False) for name, server in servers.items()}
+
+     async def app(scope, receive, send):
+         path = scope.get('path', '')
+         if path == '/health' and scope.get('method') == 'GET':
+-            await respond(send, 200, {'read_only': mode=='read-only', 'mode': mode, 'writes_require_local_approval': mode=='ask-first', 'servers': {
++            await respond(send, 200, {'read_only': mode=='read-only', 'mode': mode, 'writes_require_local_approval': mode=='ask-first', **({'discovery': True} if discovery else {}), 'servers': {
+                 name: {**d.health(), 'tools': len(d.tools)+(1 if approvals else 0)+(len(d.allowed & {'wait_task','finish_task'}) if name=='agent-dispatcher' else 0),
+                        'repository_content_enabled': bool(d.repositories) if name == 'repolens' else None}
+                 for name, d in downstreams.items()}})
+diff --git a/tests/test_discovery.py b/tests/test_discovery.py
+new file mode 100644
+index 0000000..74404f7
+--- /dev/null
++++ b/tests/test_discovery.py
+@@ -0,0 +1,202 @@
++"""Dynamic tool discovery with synthetic backends: no real accounts or personal actions."""
++import importlib.util
++import json
++import os
++from pathlib import Path
++import socket
++import subprocess
++import sys
++import tempfile
++import time
++import unittest
++import urllib.error
++import urllib.request
++import uuid
++
++ROOT=Path(__file__).resolve().parents[1]
++sys.path.insert(0,str(ROOT))
++import gateway as g
++from approvals import Approvals
++from mcp import types
++spec=importlib.util.spec_from_file_location('discovery_client',ROOT/'client/http_client.py')
++client_module=importlib.util.module_from_spec(spec);spec.loader.exec_module(client_module)
++
++
++def backend_script(path,marker):
++    path.write_text('''from mcp.server.fastmcp import FastMCP
++from pathlib import Path
++m=FastMCP("synthetic-snooze")
++@m.tool()
++def scheduler_health() -> dict[str, bool]:
++ """Report synthetic scheduler health."""
++ return {"synthetic": True}
++@m.tool()
++def get_job(job_id: str) -> dict:
++ """Read one synthetic job."""
++ return {"job_id": job_id}
++@m.tool()
++def schedule_check(when: str) -> str:
++ """Schedule a synthetic check."""
++ Path('''+repr(str(marker))+''').write_text("WRITE " + when)
++ return "scheduled"
++@m.tool()
++def cancel_job(job_id: str) -> str:
++ """Cancel a synthetic job."""
++ Path('''+repr(str(marker))+''').write_text("UNEXPECTED CANCEL")
++ return "cancelled"
++m.run(transport="stdio")
++''')
++
++
++def payload(result):
++    return json.loads(result.content[0].text)
++
++
++class DiscoveryUnitTests(unittest.IsolatedAsyncioTestCase):
++    async def asyncSetUp(self):
++        self.temp=tempfile.TemporaryDirectory();root=Path(self.temp.name)
++        self.marker=root/'marker';backend_script(root/'snooze.py',self.marker)
++        self.ledger=Approvals(root/'ledger.sqlite3',notify=False)
++        self.snooze=g.Downstream('snooze',{'command':sys.executable,'args':[str(root/'snooze.py')],
++            'read_tools':['scheduler_health','get_job'],'write_tools':['schedule_check'],'timeout_seconds':5},
++            mode='ask-first',approvals=self.ledger)
++        # Missing script: the backend never becomes ready.
++        self.memory=g.Downstream('agent-memory',{'command':sys.executable,'args':[str(root/'missing.py')],
++            'read_tools':['memory_search'],'timeout_seconds':.2})
++        await self.snooze.start();await self.memory.start()
++        self.downstreams={'snooze':self.snooze,'agent-memory':self.memory}
++        self.server=g.make_discovery_server(self.downstreams)
++
++    async def asyncTearDown(self):
++        await self.ledger.close();await self.snooze.close();await self.memory.close();self.temp.cleanup()
++
++    async def test_search_finds_approved_tools_and_reports_unavailable_backend(self):
++        self.assertEqual([t.name for t in g.discovery_tools()],['search_tools','call_tool'])
++        found=g.search_tools(self.downstreams,{'query':'job'})
++        self.assertEqual([(t['server'],t['tool']) for t in found['tools']],[('snooze','get_job')])
++        self.assertIn('job_id',found['tools'][0]['inputSchema']['properties'])
++        everything=g.search_tools(self.downstreams,{'limit':50})
++        names={t['tool'] for t in everything['tools']}
++        self.assertEqual(names,{'scheduler_health','get_job','schedule_check','gateway_write_status'})
++        self.assertNotIn('cancel_job',names)
++        write=next(t for t in everything['tools'] if t['tool']=='schedule_check')
++        self.assertIn('gateway_request_id',write['inputSchema']['required'])
++        self.assertEqual([u['server'] for u in everything['unavailable']],['agent-memory'])
++        self.assertEqual(g.search_tools(self.downstreams,{'query':'cancel'})['tools'],[])
++        for bad in [{'limit':0},{'limit':'5'},{'server':'other'},{'query':3}]:
++            with self.assertRaises(ValueError):g.search_tools(self.downstreams,bad)
++
++    async def test_allowed_read_and_write_route_through_existing_controls(self):
++        result=await g.discovery_call(self.downstreams,{'server':'snooze','tool':'get_job','arguments':{'job_id':'synthetic-1'}})
++        self.assertFalse(result.isError)
++        self.assertEqual(payload(result),{'job_id':'synthetic-1'})
++        request_id=str(uuid.uuid4())
++        receipt=payload(await g.discovery_call(self.downstreams,{'server':'snooze','tool':'schedule_check',
++            'arguments':{'when':'later','gateway_request_id':request_id}}))
++        self.assertEqual(receipt['state'],'pending')
++        self.assertFalse(self.marker.exists())
++        status=payload(await g.discovery_call(self.downstreams,{'server':'snooze','tool':'gateway_write_status','arguments':{'request_id':request_id}}))
++        self.assertEqual(status['state'],'pending')
++
++    async def test_blocked_and_invalid_calls_never_reach_backend(self):
++        for args in [{'server':'snooze','tool':'cancel_job','arguments':{'job_id':'1'}},
++                     {'server':'snooze','tool':'not_a_tool'},
++                     {'server':'other','tool':'get_job'},
++                     {'server':'snooze','tool':'get_job','arguments':'job'},
++                     {'server':'snooze','tool':'get_job','arguments':{}},
++                     {'server':'snooze','tool':'schedule_check','arguments':{'when':'later'}}]:
++            result=await g.discovery_call(self.downstreams,args)
++            self.assertTrue(result.isError,args)
++        self.assertFalse(self.marker.exists())
++        self.assertEqual(self.ledger.db.execute('SELECT count(*) FROM requests').fetchone()[0],0)
++
++    async def test_unavailable_backend_call_reports_failure_without_affecting_others(self):
++        result=await g.discovery_call(self.downstreams,{'server':'agent-memory','tool':'memory_search','arguments':{'query':'x'}})
++        self.assertTrue(result.isError)
++        self.assertIn('agent-memory unavailable',result.content[0].text)
++        ok=await g.discovery_call(self.downstreams,{'server':'snooze','tool':'scheduler_health'})
++        self.assertFalse(ok.isError)
++
++    async def handlers(self,server):
++        async def list_tools():
++            result=await server.request_handlers[types.ListToolsRequest](types.ListToolsRequest(method='tools/list'))
++            return [t.name for t in result.root.tools]
++        async def call(name,arguments):
++            request=types.CallToolRequest(method='tools/call',params=types.CallToolRequestParams(name=name,arguments=arguments))
++            return (await server.request_handlers[types.CallToolRequest](request)).root
++        return list_tools,call
++
++    async def test_mcp_handlers_default_mode_unchanged_and_discovery_exposes_two_tools(self):
++        list_tools,call=await self.handlers(g.make_server(self.snooze))
++        self.assertEqual(set(await list_tools()),{'scheduler_health','get_job','schedule_check','gateway_write_status'})
++        self.assertTrue((await call('cancel_job',{'job_id':'1'})).isError)
++        self.assertEqual(payload(await call('get_job',{'job_id':'d'})),{'job_id':'d'})
++        list_tools,call=await self.handlers(self.server)
++        self.assertEqual(await list_tools(),['search_tools','call_tool'])
++        found=payload(await call('search_tools',{'query':'scheduler'}))
++        self.assertEqual([t['tool'] for t in found['tools']],['scheduler_health'])
++        self.assertEqual(payload(await call('call_tool',{'server':'snooze','tool':'get_job','arguments':{'job_id':'d'}})),{'job_id':'d'})
++        self.assertTrue((await call('get_job',{'job_id':'d'})).isError)
++        self.assertTrue((await call('call_tool',{'tool':'get_job'})).isError)
++        self.assertFalse(self.marker.exists())
++
++    async def test_failing_catalog_is_isolated(self):
++        class Broken:
++            error=None
++            def health(self):raise RuntimeError('broken')
++        found=g.search_tools({**self.downstreams,'relayops':Broken()},{'query':'health'})
++        self.assertEqual([t['tool'] for t in found['tools']],['scheduler_health'])
++        self.assertIn({'server':'relayops','connection':'error','error':'RuntimeError'},found['unavailable'])
++
++
++class DiscoveryHTTPTests(unittest.TestCase):
++    @classmethod
++    def setUpClass(cls):
++        cls.temp=tempfile.TemporaryDirectory();cls.work=Path(cls.temp.name)
++        cls.marker=cls.work/'marker';backend_script(cls.work/'snooze.py',cls.marker)
++        config={'discovery':True,'servers':{'snooze':{'command':sys.executable,'args':[str(cls.work/'snooze.py')],
++                'read_tools':['scheduler_health','get_job']},
++                'agent-memory':{'command':sys.executable,'args':[str(cls.work/'missing.py')],'read_tools':['memory_search'],'timeout_seconds':.2}}}
++        (cls.work/'config.json').write_text(json.dumps(config))
++        with socket.socket() as sock:
++            sock.bind(('127.0.0.1',0));port=sock.getsockname()[1]
++        cls.endpoint=f'http://127.0.0.1:{port}'
++        cls.log=(cls.work/'log').open('w')
++        cls.process=subprocess.Popen([sys.executable,str(ROOT/'gateway.py')],env={**os.environ,
++            'GATEWAY_CONFIG':str(cls.work/'config.json'),'GATEWAY_TOKEN_FILE':str(cls.work/'token'),
++            'GATEWAY_HOST':'127.0.0.1','GATEWAY_PORT':str(port),'GATEWAY_OPEN_REVIEW':'0',
++            'GATEWAY_APPROVAL_DB':str(cls.work/'approvals.sqlite3')},stdout=cls.log,stderr=cls.log)
++        for _ in range(100):
++            if (cls.work/'token').exists():
++                cls.token=(cls.work/'token').read_text().strip()
++                try:
++                    req=urllib.request.Request(cls.endpoint+'/health',headers={'Authorization':'Bearer '+cls.token})
++                    with urllib.request.urlopen(req,timeout=1) as response:cls.health=json.load(response)
++                    break
++                except OSError:pass
++            if cls.process.poll() is not None:raise RuntimeError((cls.work/'log').read_text())
++            time.sleep(.1)
++        else:
++            cls.process.terminate();cls.process.wait(timeout=5);raise RuntimeError('Gateway did not start')
++
++    @classmethod
++    def tearDownClass(cls):
++        cls.process.terminate();cls.process.wait(timeout=5);cls.log.close();cls.temp.cleanup()
++
++    def test_only_discovery_endpoint_and_tools_are_exposed(self):
++        self.assertTrue(self.health['discovery'])
++        c=client_module.Client(self.endpoint+'/mcp/discovery',self.token);c.initialize()
++        self.assertEqual([t['name'] for t in c.send('tools/list',{})['tools']],['search_tools','call_tool'])
++        found=json.loads(c.send('tools/call',{'name':'search_tools','arguments':{'query':'health'}})['content'][0]['text'])
++        self.assertEqual([t['tool'] for t in found['tools']],['scheduler_health'])
++        self.assertEqual([u['server'] for u in found['unavailable']],['agent-memory'])
++        r=c.send('tools/call',{'name':'call_tool','arguments':{'server':'snooze','tool':'scheduler_health'}})
++        self.assertFalse(r.get('isError'));self.assertEqual(r['structuredContent'],{'synthetic':True})
++        r=c.send('tools/call',{'name':'call_tool','arguments':{'server':'snooze','tool':'schedule_check','arguments':{'when':'now'}}})
++        self.assertTrue(r['isError']);self.assertFalse(self.marker.exists())
++        req=urllib.request.Request(self.endpoint+'/mcp/snooze',data=b'{}',headers={'Authorization':'Bearer '+self.token,'Content-Type':'application/json'})
++        with self.assertRaises(urllib.error.HTTPError) as error:urllib.request.urlopen(req,timeout=2)
++        self.assertEqual(error.exception.code,404)
++
++
++if __name__=='__main__':unittest.main(verbosity=2)

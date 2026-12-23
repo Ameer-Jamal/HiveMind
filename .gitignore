@@ -7,3 +7,4 @@ __pycache__/
 .DS_Store
 packages/gateway/config.mac.json
 packages/gateway/config.local*
+.hive-check/

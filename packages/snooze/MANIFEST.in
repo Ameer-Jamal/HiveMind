@@ -1,3 +1,0 @@
-include README.md LICENSE CHANGELOG.md CONTRIBUTING.md SECURITY.md
-recursive-include docs *.md *.svg
-recursive-include tests *.py

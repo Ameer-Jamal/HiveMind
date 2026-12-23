@@ -1,112 +1,33 @@
-name: CI
-
-on:
-  push:
-  pull_request:
-  workflow_dispatch:
-
+name: HiveMind integration
+on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
-
 jobs:
-  memory:
-    name: memory / Node ${{ matrix.node }}
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest]
-        node: [22]
-    defaults:
-      run:
-        working-directory: packages/memory
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        with:
-          node-version: ${{ matrix.node }}
-          cache: npm
-          cache-dependency-path: packages/memory/package-lock.json
-      - run: npm ci --ignore-scripts
-      - run: npm run verify
-
-  dispatch:
-    name: dispatch / Node ${{ matrix.node }}
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest]
-        node: [22]
-    defaults:
-      run:
-        working-directory: packages/dispatch
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        with:
-          node-version: ${{ matrix.node }}
-          cache: npm
-          cache-dependency-path: packages/dispatch/package-lock.json
-      - run: npm ci
-      - run: npm run check
-      - run: npm run package:check
-
-  snooze:
-    name: snooze / Python ${{ matrix.python }}
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest]
-        python: ['3.11', '3.13']
-    defaults:
-      run:
-        working-directory: packages/snooze
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
-        with:
-          python-version: ${{ matrix.python }}
-          cache: pip
-          cache-dependency-path: packages/snooze/pyproject.toml
-      - run: python -m pip install -e '.[dev]'
-      - run: python -m coverage run -m unittest discover -s tests -v
-      - run: python -m coverage report
-
-  repolens:
-    name: repolens mcp / Python 3.12
+  manager:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    defaults:
-      run:
-        working-directory: packages/repolens
+    timeout-minutes: 5
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
-        with:
-          python-version: '3.12'
-          cache: pip
-          cache-dependency-path: packages/repolens/pyproject.toml
-      - run: python -m pip install -e '.[dev]'
-      - run: python -m pytest tests/test_mcp_server.py tests/test_mcp_backend.py tests/test_install_mcp.py tests/test_headless_config.py tests/test_config_manager.py -q
-
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - run: python3 -m unittest discover -s tests -v
+      - run: git diff --check
   gateway:
-    name: gateway / Python 3.13
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    defaults:
-      run:
-        working-directory: packages/gateway
+    env:
+      HIVEMIND_PUBLIC_GATEWAY: "1"
+      HIVEMIND_HOME: ${{ github.workspace }}/.hive-check/runtime
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-python@v5
         with:
-          python-version: '3.13'
-          cache: pip
-          cache-dependency-path: packages/gateway/requirements.txt
-      - run: python -m pip install -r requirements.txt
-      - run: python -m unittest discover -s tests -v
+          python-version: "3.12"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+      - run: bin/hivemind install memory
+      - run: bin/hivemind install gateway
+      - run: |
+          cd "$HIVEMIND_HOME"/gateway-*
+          .venv/bin/python -m unittest discover -s tests -v
+      - run: ${HIVEMIND_HOME}/gateway-*/.venv/bin/python tests/smoke_stdio.py
+      - run: ${HIVEMIND_HOME}/gateway-*/.venv/bin/python tests/smoke_extension.py

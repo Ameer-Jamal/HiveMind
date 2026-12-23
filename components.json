@@ -1,0 +1,80 @@
+{
+  "memory": {
+    "repo": "https://github.com/Ameer-Jamal/agent-memory.git",
+    "build": "node",
+    "run": [
+      "node",
+      "bin/agent-memory.mjs"
+    ],
+    "args": [
+      "mcp"
+    ],
+    "enabled": true
+  },
+  "dispatch": {
+    "repo": "https://github.com/Ameer-Jamal/agent-dispatcher.git",
+    "build": "typescript",
+    "run": [
+      "node",
+      "dist/src/cli.js"
+    ],
+    "args": [
+      "serve"
+    ],
+    "enabled": true
+  },
+  "snooze": {
+    "repo": "https://github.com/Ameer-Jamal/snooze-mcp.git",
+    "build": "python",
+    "run": [
+      ".venv/bin/snooze-mcp"
+    ],
+    "args": [
+      "serve"
+    ],
+    "enabled": true
+  },
+  "repolens": {
+    "repo": "https://github.com/Ameer-Jamal/RepoLens.git",
+    "build": "python",
+    "run": [
+      ".venv/bin/repolens-mcp"
+    ],
+    "args": [],
+    "enabled": true
+  },
+  "gateway": {
+    "repo": "https://github.com/Ameer-Jamal/muse-mac-gateway.git",
+    "build": "gateway",
+    "run": [
+      ".venv/bin/python",
+      "gateway.py"
+    ],
+    "args": [],
+    "enabled": true,
+    "snapshot": {
+      "repo": "https://github.com/Ameer-Jamal/HiveMind.git",
+      "commit": "b7f553a38caba85552767ff1daaa0e9effa07aaf",
+      "for": "bc1bde43f3625cb9176272487523263c80d8d2ca"
+    }
+  },
+  "relayops": {
+    "repo": "https://github.com/Ameer-Jamal/RelayOps.git",
+    "build": "typescript",
+    "run": [
+      "node",
+      "dist/mcp/index.js"
+    ],
+    "args": [],
+    "enabled": false
+  },
+  "ssm": {
+    "repo": "https://github.com/Ameer-Jamal/SSM-Bridge.git",
+    "build": "python",
+    "run": [
+      ".venv/bin/ssm-bridge-mcp"
+    ],
+    "args": [],
+    "enabled": false
+  }
+}
