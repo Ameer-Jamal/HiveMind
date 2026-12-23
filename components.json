@@ -58,16 +58,6 @@
       "for": "bc1bde43f3625cb9176272487523263c80d8d2ca"
     }
   },
-  "relayops": {
-    "repo": "https://github.com/Ameer-Jamal/RelayOps.git",
-    "build": "typescript",
-    "run": [
-      "node",
-      "dist/mcp/index.js"
-    ],
-    "args": [],
-    "enabled": false
-  },
   "ssm": {
     "repo": "https://github.com/Ameer-Jamal/SSM-Bridge.git",
     "build": "python",

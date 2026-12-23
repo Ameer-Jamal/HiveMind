@@ -30,6 +30,4 @@ read-only gateway. Never expand the gateway's permissions for this workflow.
    Only claim success for a matching SHA with passing required checks.
 6. For a reusable verified fix, preview memory_remember, check for
    duplicates, and save a minimal sanitized lesson if authorized.
-7. Report the PR, SHA, verification and run link. Only use RelayOps
-   teams_send_message with an explicitly authorized destination and message.
-   Check the receipt and never automatically replay an uncertain send.
+7. Report the PR, SHA, verification results and run link in the originating conversation.

@@ -1,4 +1,4 @@
-# HiveMind
+# ![HiveMind](docs/assets/hivemind.png)
 
 One local MCP entry point for independently released coding tools. HiveMind
 installs pinned Git commits, discovers approved tools on demand, and provides
@@ -8,8 +8,7 @@ configuration, credentials and data.
 ## Quick start
 
 Use macOS or Linux with Git, Python 3.11+, Node 22.13+ and npm. Dispatch
-and some gateway features require macOS. RelayOps requires Node 22.22.2+
-on the 22.x line.
+and some gateway features require macOS.
 
 ```sh
 git clone https://github.com/Ameer-Jamal/HiveMind.git
@@ -48,7 +47,6 @@ for authorized writes and provider-specific tools such as prepare_pipeline_wait.
 | snooze | [Snooze](https://github.com/Ameer-Jamal/snooze-mcp) | Jobs and scheduler status |
 | repolens | [RepoLens](https://github.com/Ameer-Jamal/RepoLens) | Repository selection only |
 | gateway | [Muse Mac Gateway](https://github.com/Ameer-Jamal/muse-mac-gateway) | Discovery runtime, HTTP off |
-| relayops | [RelayOps](https://github.com/Ameer-Jamal/RelayOps) | Disabled |
 | ssm | [SSM Bridge](https://github.com/Ameer-Jamal/SSM-Bridge) | Disabled, native only |
 
 To expose selected RepoLens reads on stdio, put an array like
@@ -62,8 +60,8 @@ Use the upstream setup guides to configure providers.
 hivemind doctor
 hivemind update repolens
 hivemind rollback repolens
-hivemind enable relayops
-hivemind disable relayops
+hivemind enable ssm
+hivemind disable ssm
 hivemind memory search "local runner" --json
 hivemind dispatch doctor
 hivemind snooze --help
@@ -141,7 +139,7 @@ repository allowlist. Keep credentials and configurations outside Git.
 
 Run `python3 -m unittest discover -s tests -v`. The [CI workflow](.github/workflows/ci.yml)
 also builds the public gateway, runs its isolated tests, and checks stdio
-discovery and a synthetic extension. No live PR, Teams or AWS action is
+discovery and a synthetic extension. No live PR or AWS action is
 required.
 
 [MIT](LICENSE)

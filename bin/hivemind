@@ -133,7 +133,6 @@ READS = {
     "dispatch": ("agent-dispatcher", "usage_status"),
     "snooze": ("snooze", "list_jobs get_job read_events scheduler_health"),
     "repolens": ("repolens", "get_active_context get_selected_repositories list_repositories"),
-    "relayops": ("relayops", "relayops_get_status"),
 }
 
 

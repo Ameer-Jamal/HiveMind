@@ -77,5 +77,5 @@ class Manager(unittest.TestCase):
         self.assertEqual(set(specs), set(pins))
         for ref in pins.values():
             self.assertRegex(ref, "^[0-9a-f]{40}$")
-        for name in ["relayops", "ssm"]:
-            self.assertFalse(specs[name]["enabled"])
+        self.assertNotIn("relayops", specs)
+        self.assertFalse(specs["ssm"]["enabled"])
