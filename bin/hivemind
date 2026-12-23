@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# HiveMind — one local entry point for memory, dispatch, snooze, and the gateway.
+# HiveMind — one local entry point for memory, dispatch, snooze, RepoLens, and the gateway.
 set -euo pipefail
 
 SOURCE="${BASH_SOURCE[0]}"
@@ -14,12 +14,15 @@ MEMORY="$ROOT/packages/memory/bin/agent-memory.mjs"
 DISPATCH="$ROOT/packages/dispatch/dist/src/cli.js"
 SNOOZE="$ROOT/packages/snooze/.venv/bin/snooze-mcp"
 GATEWAY_PY="$ROOT/packages/gateway/.venv/bin/python"
+REPOLENS="$ROOT/packages/repolens/.venv/bin/repolens-mcp"
+REPOLENS_INSTALL="$ROOT/packages/repolens/.venv/bin/repolens-install-mcp"
 
 die() { printf 'hivemind: %s\n' "$1" >&2; exit 1; }
 
 need_memory() { [[ -f "$MEMORY" ]] || die "memory package is missing"; }
 need_dispatch() { [[ -f "$DISPATCH" ]] || die "dispatch is not built. Run: hivemind install"; }
 need_snooze() { [[ -x "$SNOOZE" ]] || die "snooze is not installed. Run: hivemind install"; }
+need_repolens() { [[ -x "$REPOLENS" ]] || die "RepoLens MCP is not installed. Run: hivemind install"; }
 
 cmd_install() {
   echo "Installing HiveMind memory"
@@ -32,6 +35,9 @@ cmd_install() {
   echo "Installing HiveMind gateway"
   python3 -m venv "$ROOT/packages/gateway/.venv"
   "$ROOT/packages/gateway/.venv/bin/python" -m pip install -r "$ROOT/packages/gateway/requirements.txt"
+  echo "Installing HiveMind RepoLens MCP"
+  python3 -m venv "$ROOT/packages/repolens/.venv"
+  "$ROOT/packages/repolens/.venv/bin/python" -m pip install -e "$ROOT/packages/repolens"
   echo "HiveMind is installed. Next: hivemind memory setup && hivemind dispatch setup"
 }
 
@@ -51,20 +57,28 @@ cmd_doctor() {
     echo "snooze is not installed. Run: hivemind install" >&2
     status=1
   fi
+  if [[ -x "$REPOLENS" ]]; then
+    "$REPOLENS" --help >/dev/null || status=$?
+  else
+    echo "RepoLens MCP is not installed. Run: hivemind install" >&2
+    status=1
+  fi
   exit "$status"
 }
 
 usage() {
   cat <<'EOF'
-HiveMind — memory, dispatch, and snooze for the coding agents you already use.
+HiveMind — memory, dispatch, snooze, and RepoLens for the coding agents you already use.
 
 Usage: hivemind <command> [arguments]
 
-  install                 Install memory, dispatch, snooze, and the gateway
-  doctor                  Check memory and dispatch, and print the snooze version
+  install                 Install memory, dispatch, snooze, RepoLens MCP, and the gateway
+  doctor                  Check memory, dispatch, snooze, and RepoLens MCP
   memory <args>           Shared Markdown notebook
   dispatch <args>         Hand work to the subscription that fits
   snooze <args>           Wait on a timer, file, or command without model calls
+  repolens <args>         Repository and pull-request MCP server (stdio)
+  repolens-install <args> Register the RepoLens MCP server with a local client
   gateway                 Start the private local gateway (loopback by default)
 
 Examples:
@@ -73,6 +87,7 @@ Examples:
   hivemind memory search "java local runner" --json
   hivemind dispatch doctor
   hivemind snooze --help
+  hivemind repolens-install --help
 EOF
 }
 
@@ -85,6 +100,11 @@ main() {
     memory) need_memory; exec node "$MEMORY" "$@" ;;
     dispatch) need_dispatch; exec node "$DISPATCH" "$@" ;;
     snooze) need_snooze; exec "$SNOOZE" "$@" ;;
+    repolens) need_repolens; exec "$REPOLENS" "$@" ;;
+    repolens-install)
+      [[ -x "$REPOLENS_INSTALL" ]] || die "RepoLens MCP is not installed. Run: hivemind install"
+      exec "$REPOLENS_INSTALL" "$@"
+      ;;
     gateway)
       [[ -x "$GATEWAY_PY" ]] || die "gateway is not installed. Run: hivemind install"
       cd "$ROOT/packages/gateway"

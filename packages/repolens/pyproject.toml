@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "repolens"
 version = "1.1.0"
-description = "AI-Ready Repository and PR Context for Desktop and MCP Clients"
+description = "HiveMind RepoLens MCP: repository, pull request, diff, and pipeline context for local agents."
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
@@ -46,9 +46,9 @@ repolens-mcp = "mcp_server:main"
 repolens-install-mcp = "install_mcp:main"
 
 [project.urls]
-Homepage = "https://github.com/Ameer-Jamal/RepoLens"
-Repository = "https://github.com/Ameer-Jamal/RepoLens"
-Issues = "https://github.com/Ameer-Jamal/RepoLens/issues"
+Homepage = "https://github.com/Ameer-Jamal/HiveMind"
+Repository = "https://github.com/Ameer-Jamal/HiveMind"
+Issues = "https://github.com/Ameer-Jamal/HiveMind/issues"
 
 [tool.setuptools]
 py-modules = [

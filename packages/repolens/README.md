@@ -1,3 +1,14 @@
+# HiveMind RepoLens
+
+The RepoLens MCP server is part of [HiveMind](https://github.com/Ameer-Jamal/HiveMind). It reads pull requests, diffs, pipelines, and contribution history for the agents you already use. The desktop window is not a HiveMind command.
+
+```sh
+bin/hivemind install
+bin/hivemind repolens
+```
+
+`hivemind repolens` speaks MCP over stdio and must be started by a client. `hivemind repolens-install` registers that server with a local client.
+
 # **RepoLens: AI-Ready Repository and PR Context**
 
 ### **Overview**
