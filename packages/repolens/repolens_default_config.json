@@ -1,0 +1,17 @@
+{
+    "last_repo_dir": "",
+    "last_output_dir": "",
+    "origin_branch": "",
+    "bitbucket_username": "",
+    "bitbucket_app_password": "",
+    "repo_slug": "",
+    "commit_hashes": "",
+    "pr_title": "",
+    "source_branch": "",
+    "target_branch": "",
+    "provider": "bitbucket",
+    "bitbucket_workspace": "example-workspace",
+    "github_owner": "",
+    "github_repo": "",
+    "github_token": ""
+}
