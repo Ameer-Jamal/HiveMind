@@ -1,0 +1,6 @@
+# Pinned. mcp <2: FastMCP was removed in mcp 2.x and RepoLens imports it.
+# Same pin as the RepoLens venv (mcp 1.30.0, verified 2026-11-05).
+mcp==1.30.0
+starlette==1.10.0
+uvicorn==0.54.0
+anyio==4.16.0
