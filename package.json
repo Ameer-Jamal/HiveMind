@@ -1,0 +1,62 @@
+{
+  "name": "@ameer-jamal/agent-memory",
+  "version": "0.4.0",
+  "description": "Shared Markdown memory for coding agents. Learn once, reuse across tools.",
+  "type": "module",
+  "bin": {
+    "agent-memory": "bin/agent-memory.mjs"
+  },
+  "files": [
+    "bin",
+    "src",
+    "docs",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md",
+    "CONTRIBUTING.md",
+    "SECURITY.md",
+    "web"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test",
+    "check": "node scripts/check.mjs",
+    "verify": "npm run check && npm test && npm pack --dry-run"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Ameer-Jamal/agent-memory.git"
+  },
+  "homepage": "https://github.com/Ameer-Jamal/agent-memory#readme",
+  "bugs": "https://github.com/Ameer-Jamal/agent-memory/issues",
+  "author": "Ameer Jamal",
+  "license": "MIT",
+  "keywords": [
+    "coding-agents",
+    "memory",
+    "markdown",
+    "codex",
+    "claude-code",
+    "cursor",
+    "antigravity",
+    "obsidian",
+    "opencode",
+    "copilot-cli",
+    "windsurf",
+    "cline",
+    "mcp",
+    "model-context-protocol"
+  ],
+  "dependencies": {
+    "@modelcontextprotocol/server": "2.4.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "2.4.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}
