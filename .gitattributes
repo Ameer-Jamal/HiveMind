@@ -1,0 +1,5 @@
+# LF everywhere so the shebang, JSON and discovery patch match on Windows checkouts.
+* text=auto eol=lf
+*.cmd text eol=crlf
+*.jpeg binary
+*.png binary

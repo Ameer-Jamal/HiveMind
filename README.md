@@ -7,11 +7,12 @@ configuration, credentials and data.
 
 ## Quick start
 
-Use macOS or Linux with Git, Python 3.11+, Node 22.13+ and npm. Dispatch
-and some gateway features require macOS.
+Use macOS, Linux or Windows with Git, Python 3.11+, Node 22.13+ and npm.
+Dispatch and some gateway features require macOS. See
+[platform support](#platform-support) for the Windows limits.
 
 ```sh
-git clone https://github.com/Ameer-Jamal/HiveMind.git
+git clone -b feature/integration-layer https://github.com/Ameer-Jamal/HiveMind.git
 cd HiveMind
 export PATH="$PWD/bin:$PATH"
 hivemind install
@@ -20,7 +21,10 @@ hivemind workflow pr-fix
 ```
 
 Register the absolute path printed by `command -v hivemind` as a stdio
-MCP command with arguments `["serve"]`. Restart the client after changing
+MCP command with arguments `["serve"]`. On Windows, run commands through
+`bin\hivemind.cmd` (it prefers the `py -3` launcher) and register the full
+`python.exe` path as the command with arguments
+`["C:\\path\\to\\HiveMind\\bin\\hivemind", "serve"]`. Restart the client after changing
 components. This opens no network listener. No installer changes client
 settings or registers background services.
 
@@ -73,7 +77,8 @@ hivemind dispatch doctor
 hivemind snooze --help
 ```
 
-- `HIVEMIND_HOME` defaults to `~/.local/share/hivemind`. Installed versions,
+- `HIVEMIND_HOME` defaults to `~/.local/share/hivemind`
+  (`%LOCALAPPDATA%\hivemind` on Windows). Installed versions,
   per-machine overrides and the previous version pointer live there.
   Existing component state stays in its upstream location. Back up any
   custom configuration under the old packages directory before switching.
@@ -118,8 +123,10 @@ commit SHA under the same name in the lockfile. Then run
 Build choices are `none`, `node` (production npm dependencies),
 `typescript` (npm ci and build) and `python` (editable virtual environment
 with MCP 1.x). Use a relative executable like `.venv/bin/project-mcp` or
-a supported interpreter with a script path. Arguments are passed without
-a shell. Only name tools you have reviewed in `local_read_tools`. HiveMind
+a supported interpreter (`node`, `python3`) with a script path. Keep
+`.venv/bin/...` and forward slashes in `components.json`. On Windows HiveMind
+maps them to `.venv\Scripts\NAME.exe` and runs `python3` with the
+interpreter running HiveMind. Arguments are passed without a shell. Only name tools you have reviewed in `local_read_tools`. HiveMind
 cannot enforce what third-party code does internally. Omitting that list
 keeps the extension out of unified discovery. Extensions never enter the
 HTTP allowlist through this setting.
@@ -141,11 +148,47 @@ authentication on `/mcp/discovery`. Removing the discovery flag restores
 the upstream per-server endpoints. The HTTP configuration has its own
 repository allowlist. Keep credentials and configurations outside Git.
 
+## Windows quick start
+
+From a checkout of this branch in PowerShell, run these commands. The last
+line prints the local command and arguments for a stdio MCP client.
+
+```powershell
+python bin/hivemind install
+.\bin\hivemind.cmd status
+python -c "import sys,json,pathlib; print(json.dumps(dict(command=sys.executable,args=[str(pathlib.Path('bin/hivemind').resolve()),'serve'])))"
+```
+
+## Platform support
+
+macOS and Linux behave as before: the manager runs through its shebang,
+uses `flock` for the install lock and replaces itself with the child
+process. On Windows:
+
+- The manager runs as `python bin\hivemind` or `bin\hivemind.cmd`. Entries
+  from `client-config` and the local gateway use `python.exe` plus the
+  script path, because Windows cannot execute the shebang file.
+- Locking uses `msvcrt`. npm resolves to `npm.cmd`, and virtual
+  environment executables live under `.venv\Scripts`.
+- Windows has no `exec`, so HiveMind stays as a parent process that relays
+  stdio and the exit code. Force-killing that parent can leave the child
+  running until its input closes.
+- Builds disable `core.autocrlf` in their private checkouts so the discovery
+  patch applies. Keep this repository checked out with LF endings, as
+  `.gitattributes` requests.
+- Windows defaults to Memory, RepoLens and the local gateway. Dispatch depends
+  on macOS services and Snooze imports Unix locking APIs, so both are disabled
+  on Windows. SSM Bridge and HTTP serving are unverified on Windows.
+  Windows CI installs the defaults and tests RepoLens startup, stdio
+  discovery and the synthetic extension. The upstream gateway
+  test suite runs on Linux only.
+
 ## Verification
 
 Run `python3 -m unittest discover -s tests -v`. The [CI workflow](.github/workflows/ci.yml)
-also builds the public gateway, runs its isolated tests, and checks stdio
-discovery and a synthetic extension. No live PR or AWS action is
+runs the manager tests on Linux, macOS and Windows. On Linux and Windows it
+builds Memory and the public gateway and checks stdio discovery and a
+synthetic extension. Linux also runs the gateway's isolated tests. No live PR or AWS action is
 required.
 
 [MIT](LICENSE)

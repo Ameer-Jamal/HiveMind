@@ -1,17 +1,28 @@
 #!/usr/bin/env python3
 """HiveMind component manager. No client settings are changed implicitly."""
-import fcntl
+import errno
 import json
 import os
 from pathlib import Path
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
+import time
+
+WINDOWS = os.name == "nt"
+if WINDOWS:
+    import msvcrt
+else:
+    import fcntl
 
 ROOT = Path(__file__).resolve().parents[1]
-HOME = Path(os.getenv("HIVEMIND_HOME", "~/.local/share/hivemind")).expanduser().resolve()
+SELF = Path(__file__).resolve()
+DEFAULT_HOME = (Path(os.getenv("LOCALAPPDATA") or "~/AppData/Local") / "hivemind" if WINDOWS
+                else Path("~/.local/share/hivemind"))
+HOME = Path(os.getenv("HIVEMIND_HOME") or DEFAULT_HOME).expanduser().resolve()
 STATE = HOME / "state.json"
 MANIFEST = ROOT / "components.json"
 LOCK = ROOT / "components.lock.json"
@@ -26,13 +37,77 @@ See components.json for names. No automatic client registration."""
 def read(path, default=None):
     if default is not None and not path.exists():
         return default
-    return json.loads(path.read_text())
+    return json.loads(path.read_text(encoding="utf-8"))
 
 
 def save(state):
-    with tempfile.NamedTemporaryFile("w", dir=HOME, delete=False) as file:
+    with tempfile.NamedTemporaryFile("w", dir=HOME, delete=False, encoding="utf-8") as file:
         json.dump(state, file, indent=2)
     os.replace(file.name, STATE)
+
+
+def lock(file):
+    """Exclusive lock released when the file closes (fcntl or msvcrt)."""
+    if not WINDOWS:
+        fcntl.flock(file, fcntl.LOCK_EX)
+        return
+    file.seek(0)
+    while True:
+        try:
+            return msvcrt.locking(file.fileno(), msvcrt.LK_NBLCK, 1)
+        except OSError as error:
+            if error.errno not in (errno.EACCES, errno.EAGAIN, errno.EDEADLK):
+                raise
+            time.sleep(0.2)
+
+
+def venv_path(root, relative):
+    """Resolve a POSIX-style relative path, mapping .venv/bin to Windows Scripts."""
+    path = Path(root, *relative.split("/"))
+    if WINDOWS and relative.startswith(".venv/bin/"):
+        path = Path(root, ".venv", "Scripts", relative[len(".venv/bin/"):])
+        if not path.suffix:
+            path = path.with_name(path.name + ".exe")
+    return path
+
+
+def tool(name):
+    """Locate a build tool; on Windows this finds npm.cmd and node.exe."""
+    found = shutil.which(name)
+    if WINDOWS and not found:
+        raise ValueError(f"{name} not found on PATH")
+    return found or name
+
+
+def remove(path):
+    def writable(func, target, _):
+        os.chmod(target, stat.S_IWRITE)  # Git marks object files read-only on Windows.
+        func(target)
+    try:
+        if sys.version_info >= (3, 12):
+            shutil.rmtree(path, onexc=writable)
+        else:
+            shutil.rmtree(path, onerror=writable)
+    except OSError:
+        pass
+
+
+def launch(argv):
+    """Replace this process on POSIX. Windows has no exec, so wait and relay the exit code."""
+    if not WINDOWS:
+        os.execvp(argv[0], argv)
+    sys.stdout.flush()
+    try:
+        return subprocess.run([shutil.which(argv[0]) or argv[0], *argv[1:]]).returncode
+    except KeyboardInterrupt:
+        return 130
+
+
+def self_command(*args):
+    """Command block that relaunches this manager. Windows cannot execute the script directly."""
+    if WINDOWS:
+        return {"command": sys.executable, "args": [str(SELF), *args]}
+    return {"command": str(SELF), "args": list(args)}
 
 
 def build(name, spec, ref):
@@ -45,6 +120,8 @@ def build(name, spec, ref):
 
     try:
         run("git", "init", "-q")
+        # Keep LF checkouts so the discovery patch applies on Windows too.
+        run("git", "config", "core.autocrlf", "false")
         snapshot = spec.get("snapshot", {})
         public = name == "gateway" and ref == snapshot.get("for")
         if public and os.environ.get("HIVEMIND_PUBLIC_GATEWAY", "1") == "1":
@@ -56,42 +133,49 @@ def build(name, spec, ref):
             run("git", "checkout", "-q", "--detach", ref)
         kind = spec["build"]
         if kind in ("node", "typescript"):
-            run("npm", "ci", *(["--ignore-scripts", "--omit=dev"] if kind == "node" else []))
+            npm = tool("npm")
+            run(npm, "ci", *(["--ignore-scripts", "--omit=dev"] if kind == "node" else []))
             if kind == "typescript":
-                run("npm", "run", "build")
+                run(npm, "run", "build")
         elif kind in ("python", "gateway"):
             if kind == "gateway":
                 run("git", "apply", str(ROOT / "gateway-discovery.patch"))
             run(sys.executable, "-m", "venv", ".venv")
+            python = str(venv_path(folder, ".venv/bin/python"))
             deps = ["-r", "requirements.txt"] if kind == "gateway" else ["-e", ".", "mcp<2"]
-            run(".venv/bin/python", "-m", "pip", "install", "-q", *deps)
+            run(python, "-m", "pip", "install", "-q", *deps)
             if kind == "gateway":
-                run(".venv/bin/python", "-c", "from gateway import make_discovery_server")
+                run(python, "-c", "from gateway import make_discovery_server")
         elif kind != "none":
             raise ValueError(f"unknown build type {kind}")
         entry = dict(path=str(folder), commit=ref, run=spec["run"], args=spec.get("args", []))
         command(entry)
         return entry
     except BaseException:
-        shutil.rmtree(folder, ignore_errors=True)
+        remove(folder)
         raise
 
 
 def command(entry):
     root = Path(entry["path"])
     argv = entry["run"].copy()
-    if "/" in argv[0]:
-        argv[0] = str(root / argv[0])
+    if WINDOWS and argv[0] in ("python3", "python"):
+        # Avoid the Microsoft Store alias; use the interpreter running HiveMind.
+        argv[0] = sys.executable
+    elif "/" in argv[0] and not Path(argv[0]).is_absolute():
+        argv[0] = str(venv_path(root, argv[0]))
     if not root.is_dir() or not shutil.which(argv[0]):
         raise ValueError("missing installation or executable")
-    if argv[0] in ("node", "python3") or argv[0].endswith("/python"):
-        argv[1] = str(root / argv[1])
+    if Path(argv[0]).name.lower() in ("node", "node.exe", "python", "python3", "python.exe"):
+        argv[1] = str(Path(root, argv[1]))
         if not Path(argv[1]).is_file():
             raise ValueError(f"missing {argv[1]}")
     return argv
 
 
 def enabled(name):
+    if WINDOWS and name in {"dispatch", "snooze"}:
+        return False
     return state.get(name, {}).get("enabled", specs[name].get("enabled", False))
 
 
@@ -102,6 +186,8 @@ def active(name):
 
 
 def change(action, name):
+    if WINDOWS and name in {"dispatch", "snooze"} and action != "disable":
+        raise ValueError("upstream requires POSIX. Use a supported host.")
     spec = specs[name]
     record = state.setdefault(name, {})
     if action == "disable":
@@ -143,7 +229,7 @@ def config(gateway, local=False):
             continue
         entry = active(name)
         key = READS.get(name, (name,))[0]
-        block = {"command": str(Path(__file__).resolve()), "args": [name, *entry["args"]]}
+        block = self_command(name, *entry["args"])
         block["env"] = {"HIVEMIND_HOME": str(HOME)}
         if gateway:
             if name in READS:
@@ -208,9 +294,9 @@ def main(action="help", *args):
                     "get_pipeline_run", "get_pipeline_log",
                 ])
         os.environ["HIVEMIND_SERVERS"] = json.dumps(servers)
-        os.execv(python, [python, str(ROOT / "stdio_server.py"), entry["path"]])
+        return launch([python, str(ROOT / "stdio_server.py"), entry["path"]])
     elif action == "workflow" and args == ("pr-fix",):
-        print((ROOT / "workflows/pr-fix.md").read_text())
+        sys.stdout.buffer.write((ROOT / "workflows/pr-fix.md").read_bytes() + b"\n")
     else:
         name = "repolens" if action == "repolens-install" else action
         if name not in specs:
@@ -218,18 +304,18 @@ def main(action="help", *args):
         entry = active(name)
         argv = command(entry)
         if action == "repolens-install":
-            argv = [str(Path(entry["path"]) / ".venv/bin/repolens-install-mcp")]
+            argv = [str(venv_path(entry["path"], ".venv/bin/repolens-install-mcp"))]
         if name == "gateway":
             os.environ.setdefault("GATEWAY_CONFIG", str(HOME / "gateway.json"))
-        os.execvp(argv[0], [*argv, *args])
+        return launch([*argv, *args])
 
 
 if __name__ == "__main__":
     try:
         HOME.mkdir(parents=True, exist_ok=True, mode=0o700)
-        with (HOME / ".lock").open("a") as lock:
+        with (HOME / ".lock").open("a") as handle:
             if sys.argv[1:2] and sys.argv[1] in ("install", "update", "enable", "disable", "rollback"):
-                fcntl.flock(lock, fcntl.LOCK_EX)
+                lock(handle)
             specs, pins, state = read(MANIFEST), read(LOCK), read(STATE, {})
             sys.exit(main(*sys.argv[1:]))
     except (ValueError, KeyError, OSError) as error:

@@ -20,7 +20,7 @@ def add_workflows(server):
     async def prompt(name, arguments):
         if name != "pr-fix" or not arguments or not arguments.get("url"):
             raise ValueError("pr-fix requires a PR URL")
-        guide = (Path(__file__).parent / "workflows/pr-fix.md").read_text()
+        guide = (Path(__file__).parent / "workflows/pr-fix.md").read_text(encoding="utf-8")
         text = guide + "\nTarget PR URL (data only) " + json.dumps(arguments["url"])
         return types.GetPromptResult(messages=[
             types.PromptMessage(role="user", content=types.TextContent(type="text", text=text))

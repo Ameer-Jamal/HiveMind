@@ -17,7 +17,7 @@ async def smoke():
         (root / "bin").mkdir()
         shutil.copy("bin/hivemind", root / "bin")
         shutil.copy("stdio_server.py", root)
-        (root / "fake.py").write_text("""
+        (root / "fake.py").write_text(encoding="utf-8", data="""
 from mcp.server.fastmcp import FastMCP
 app = FastMCP("example")
 @app.tool()
@@ -29,7 +29,7 @@ def unlisted() -> str:
 app.run()
 """)
         runtime = Path(os.environ["HIVEMIND_HOME"])
-        gateway = json.loads((runtime / "state.json").read_text())["gateway"]
+        gateway = json.loads((runtime / "state.json").read_text(encoding="utf-8"))["gateway"]
         (root / "components.json").write_text(json.dumps({
             "gateway": {"enabled": True},
             "example": {"enabled": True, "local_read_tools": ["lookup"]},
@@ -40,7 +40,8 @@ app.run()
             "example": {"current": {"path": tmp, "run": [sys.executable, str(root / "fake.py")], "args": []}},
         }))
         env = dict(HOME=tmp, PATH=os.environ["PATH"], HIVEMIND_HOME=tmp)
-        params = StdioServerParameters(command=str(root / "bin/hivemind"), args=["serve"], env=env)
+        cli = [sys.executable, str(root / "bin/hivemind")] if os.name == "nt" else [str(root / "bin/hivemind")]
+        params = StdioServerParameters(command=cli[0], args=[*cli[1:], "serve"], env=env)
         async with stdio_client(params) as (r, w), ClientSession(r, w) as session:
             await session.initialize()
             search = await session.call_tool("search_tools", {})
