@@ -1,4 +1,4 @@
-# ![HiveMind](docs/assets/hivemind.png)
+# ![HiveMind](docs/assets/hivemind.jpeg)
 
 One local MCP entry point for independently released coding tools. HiveMind
 installs pinned Git commits, discovers approved tools on demand, and provides
@@ -23,6 +23,12 @@ Register the absolute path printed by `command -v hivemind` as a stdio
 MCP command with arguments `["serve"]`. Restart the client after changing
 components. This opens no network listener. No installer changes client
 settings or registers background services.
+
+## How tool discovery works
+
+![search_tools and call_tool connect through the local gateway to RepoLens, Dispatch, Snooze and Memory](docs/assets/discovery.svg)
+
+RepoLens CI status requires an explicitly selected repository.
 
 The local server offers **search_tools** and **call_tool**. Search for
 `memory_search` to get its input schema, then call the matching server and
