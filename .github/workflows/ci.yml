@@ -59,6 +59,7 @@ jobs:
         run: |
           ${HIVEMIND_HOME}/gateway-*/.venv/bin/python tests/smoke_stdio.py
           ${HIVEMIND_HOME}/gateway-*/.venv/bin/python tests/smoke_extension.py
+          ${HIVEMIND_HOME}/gateway-*/.venv/bin/python tests/smoke_native.py
       - if: runner.os == 'Windows'
         shell: pwsh
         run: |
@@ -67,4 +68,6 @@ jobs:
           & $py tests/smoke_stdio.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           & $py tests/smoke_extension.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          & $py tests/smoke_native.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }

@@ -28,7 +28,7 @@ MANIFEST = ROOT / "components.json"
 LOCK = ROOT / "components.lock.json"
 HELP = """hivemind install [NAME] | update [NAME] | rollback NAME
          enable NAME | disable NAME | status | doctor
-         client-config | gateway-config | serve | workflow pr-fix
+         client-config | profile-config | gateway-config | serve [--profile NAME] | workflow pr-fix
          NAME [ARGS...] | repolens-install [ARGS...]
 install uses locked commits. update builds current upstream HEAD locally.
 See components.json for names. No automatic client registration."""
@@ -281,6 +281,8 @@ def main(action="help", *args):
         return int(failed and action == "doctor")
     elif action in ("client-config", "gateway-config"):
         print(json.dumps(config(action == "gateway-config"), indent=2))
+    elif action == "profile-config":
+        print(json.dumps({"servers": config(False)["mcpServers"]}, indent=2))
     elif action == "serve":
         entry = active("gateway")
         python = command(entry)[0]
@@ -294,7 +296,17 @@ def main(action="help", *args):
                     "get_pipeline_run", "get_pipeline_log",
                 ])
         os.environ["HIVEMIND_SERVERS"] = json.dumps(servers)
-        return launch([python, str(ROOT / "stdio_server.py"), entry["path"]])
+        argv = [python, str(ROOT / "stdio_server.py"), entry["path"]]
+        if args:
+            if os.getenv("AGENT_DISPATCHER_WORKER") == "1":
+                raise ValueError("Native profiles are unavailable to dispatcher workers")
+            if len(args) != 2 or args[0] != "--profile" or not re.fullmatch(r"[A-Za-z0-9_-]+", args[1]):
+                raise ValueError("expected serve --profile NAME")
+            profile = HOME / "profiles" / (args[1] + ".json")
+            if not profile.is_file() or profile.is_symlink():
+                raise ValueError(f"missing or invalid local profile {args[1]}")
+            argv.append(str(profile))
+        return launch(argv)
     elif action == "workflow" and args == ("pr-fix",):
         sys.stdout.buffer.write((ROOT / "workflows/pr-fix.md").read_bytes() + b"\n")
     else:

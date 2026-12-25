@@ -37,7 +37,7 @@ RepoLens CI status requires an explicitly selected repository.
 The local server offers **search_tools** and **call_tool**. Search for
 `memory_search` to get its input schema, then call the matching server and
 tool with validated arguments. A disconnected backend appears in
-`unavailable` while the others continue working. The local server only
+`unavailable` while the others continue working. By default the local server only
 exposes selected reads. Discovery reduces what the client initially sees.
 It still starts the selected downstream processes.
 
@@ -45,8 +45,46 @@ Request the **pr-fix** prompt with the PR URL in the `url` argument. The
 [workflow](workflows/pr-fix.md) guides the client through CI evidence,
 memory, delegation, reviewed publication, a Snooze wait, verification and
 optional reporting. The client coordinates these steps. The prompt cannot
-dispatch, push or send a message by itself. Keep existing native connections
-for authorized writes and provider-specific tools such as prepare_pipeline_wait.
+dispatch, push or send a message by itself. Use a local profile to expose native operations such as prepare_pipeline_wait.
+
+## Replace standalone tool registrations
+
+Use one profile per client. Run `hivemind profile-config` to print a starting
+JSON document for the installed components, or copy trusted local stdio
+commands from that client's existing settings. Save it as
+`profiles/work.json` under the HiveMind data directory described below.
+Use UTF-8 and keep the file private. Example for an existing Memory install:
+
+```json
+{
+  "servers": {
+    "agent-memory": {
+      "command": "/absolute/path/to/node",
+      "args": ["/absolute/path/to/agent-memory.mjs", "mcp", "--allow-write"],
+      "tools": ["memory_search", "memory_read", "memory_refresh", "memory_remember"]
+    }
+  }
+}
+```
+
+- Set the client arguments to `["serve", "--profile", "work"]` (append
+  them after the script path on Windows). The profile launches local programs
+  with optional `env` and `cwd`. Use absolute executables. The optional
+  `tools` list pins the names exposed from each program. Omitting it exposes
+  every tool from that server, including future additions.
+- Review writes before enabling them. Native tools have their own client
+  approval identities under HiveMind. They use upstream permissions directly.
+  The HTTP approval ledger does not govern them. Never blanket-approve the
+  combined server. Transfer tool-specific rules and check client hooks.
+- Compare names, descriptions, schemas and annotations before removing the
+  old entries. Keep the backend installations, state, credentials and
+  background services. Duplicate tool names stop startup. Reconnect after a
+  backend failure or upgrade. Interrupted calls are never replayed.
+- The profile supports tools and initialization instructions. Keep separate
+  integrations for server-specific resources, prompts, channels or callbacks.
+  The existing read-only discovery tools and PR prompt remain available.
+  Profile commands do not enter the HTTP gateway or generic call_tool route.
+
 
 ## Components
 

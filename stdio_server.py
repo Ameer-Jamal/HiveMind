@@ -1,4 +1,4 @@
-"""Local read-only MCP entry point using the installed gateway's policy."""
+"""Local discovery with optional native tools from trusted per-client profiles."""
 import asyncio
 import contextlib
 import json
@@ -44,14 +44,24 @@ async def main():
     server = gateway.make_discovery_server(backends)
     server.instructions = ("Read-only local discovery. Search before calling a tool. "
                            "Use the pr-fix prompt to guide a CI investigation.")
+    native = []
+    if len(sys.argv) == 3:
+        from native_tools import NativeBackend
+        profile = json.loads(Path(sys.argv[2]).read_text(encoding="utf-8"))
+        if not isinstance(profile.get("servers"), dict) or not profile["servers"]:
+            raise ValueError("Profile needs a nonempty servers object")
+        native = [NativeBackend(name, spec) for name, spec in profile["servers"].items()]
     add_workflows(server)
     async with stdio_server() as (reader, writer):
         with contextlib.redirect_stdout(sys.stderr):
             try:
-                await asyncio.gather(*(backend.start() for backend in backends.values()))
+                await asyncio.gather(*(backend.start() for backend in [*backends.values(), *native]))
+                if native:
+                    from native_tools import attach
+                    attach(server, native, gateway)
                 await server.run(reader, writer, server.create_initialization_options())
             finally:
-                await asyncio.gather(*(backend.close() for backend in backends.values()))
+                await asyncio.gather(*(backend.close() for backend in [*backends.values(), *native]))
 
 
 if __name__ == "__main__":
