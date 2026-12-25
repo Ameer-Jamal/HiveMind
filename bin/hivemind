@@ -166,7 +166,8 @@ def command(entry):
         argv[0] = str(venv_path(root, argv[0]))
     if not root.is_dir() or not shutil.which(argv[0]):
         raise ValueError("missing installation or executable")
-    if Path(argv[0]).name.lower() in ("node", "node.exe", "python", "python3", "python.exe"):
+    executable = Path(argv[0]).name.lower()
+    if executable in ("node", "node.exe") or re.fullmatch(r"python(?:3(?:\.\d+)?)?(?:\.exe)?", executable):
         argv[1] = str(Path(root, argv[1]))
         if not Path(argv[1]).is_file():
             raise ValueError(f"missing {argv[1]}")

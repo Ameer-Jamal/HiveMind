@@ -125,6 +125,15 @@ class Platform(unittest.TestCase):
         block = self.manager.self_command("memory", "mcp")
         self.assertEqual(block, {"command": sys.executable, "args": [str(self.manager.SELF), "memory", "mcp"]})
 
+    def test_versioned_interpreter_resolves_script(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            executable = root / ("python3.12.exe" if WINDOWS else "python3.12")
+            shutil.copy(sys.executable, executable)
+            (root / "server.py").touch()
+            command = self.manager.command(dict(path=tmp, run=[str(executable), "server.py"]))
+            self.assertEqual(command[1], str(root / "server.py"))
+
     def test_windows_python_launcher_and_venv_entry(self):
         self.manager.WINDOWS = True
         with tempfile.TemporaryDirectory() as tmp:
