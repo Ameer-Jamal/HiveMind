@@ -5,28 +5,53 @@ installs pinned Git commits, discovers approved tools on demand, and provides
 a guided workflow for PR failures. Each original project owns its source,
 configuration, credentials and data.
 
-## Quick start
+## One-command install
 
-Use macOS, Linux or Windows with Git, Python 3.11+, Node 22.13+ and npm.
-Dispatch and some gateway features require macOS. See
-[platform support](#platform-support) for the Windows limits.
+Install Git, Python 3.11+ and Node.js 22.13+ with npm first. Run the
+following as your regular user. The command runs [install.py](install.py)
+from this repository's main branch. It checks prerequisites, clones a
+versioned local release, installs missing components and configures supported
+AI clients. Rerun it to pick up a newer release. Restart open clients.
+
+**macOS and Linux**
 
 ```sh
-git clone -b feature/integration-layer https://github.com/Ameer-Jamal/HiveMind.git
-cd HiveMind
-export PATH="$PWD/bin:$PATH"
-hivemind install
-hivemind status
-hivemind workflow pr-fix
+python3 -I -c "import urllib.request as u; exec(u.urlopen('https://raw.githubusercontent.com/Ameer-Jamal/HiveMind/main/install.py').read())"
 ```
 
-Register the absolute path printed by `command -v hivemind` as a stdio
-MCP command with arguments `["serve"]`. On Windows, run commands through
-`bin\hivemind.cmd` (it prefers the `py -3` launcher) and register the full
-`python.exe` path as the command with arguments
-`["C:\\path\\to\\HiveMind\\bin\\hivemind", "serve"]`. Restart the client after changing
-components. This opens no network listener. No installer changes client
-settings or registers background services.
+**Windows PowerShell**
+
+```powershell
+python -I -c "import urllib.request as u; exec(u.urlopen('https://raw.githubusercontent.com/Ameer-Jamal/HiveMind/main/install.py').read())"
+```
+
+HiveMind detects user settings for Codex, Claude Code, Claude Desktop,
+Cursor, Gemini, Antigravity, Grok, OpenCode, VS Code, Copilot CLI, Zed
+and Warp. Open an app once if its config directory does not exist yet.
+It leaves project settings alone. Client trust prompts may still appear.
+See [platform support](#platform-support) for Windows limitations.
+
+**What changes on disk**
+
+- Fresh clients start with read-only discovery. Existing local stdio entries
+  for Memory, Dispatch, Snooze, RepoLens and SSM Bridge can become native
+  HiveMind tools. The installer starts those configured programs, reads their
+  catalogs and compares the complete tool definitions through HiveMind.
+  It does not invoke native write tools. Only use trusted user configs.
+- A successful check replaces the matching registrations in one file write.
+  The original programs, state and credentials stay in place. Codex tool
+  approval rules move with the tools. Disabled, remote or unsupported entries
+  stay separate. An unavailable backend, ambiguous names, unsupported config
+  syntax or a concurrent edit can skip a client. Check the summary for skips.
+- Private profiles, launchers and timestamped backups live under the
+  [HiveMind data directory](#managing-versions). To undo a change close the
+  client and restore its original file from the reported backup directory.
+  For a newly created config remove only the HiveMind entry.
+- From a source checkout run `python3 bin/hivemind setup` for the same setup,
+  `python3 bin/hivemind install` for components alone, or
+  `python3 bin/hivemind configure --dry-run` after installation to preview
+  client changes. Use `python` on Windows. Re-run `configure` to detect new
+  clients. Releases are kept so older registrations continue to work.
 
 ## How tool discovery works
 
@@ -188,7 +213,7 @@ repository allowlist. Keep credentials and configurations outside Git.
 
 ## Windows quick start
 
-From a checkout of this branch in PowerShell, run these commands. The last
+From a source checkout in PowerShell, run these commands. The last
 line prints the local command and arguments for a stdio MCP client.
 
 ```powershell

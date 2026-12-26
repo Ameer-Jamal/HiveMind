@@ -26,12 +26,13 @@ HOME = Path(os.getenv("HIVEMIND_HOME") or DEFAULT_HOME).expanduser().resolve()
 STATE = HOME / "state.json"
 MANIFEST = ROOT / "components.json"
 LOCK = ROOT / "components.lock.json"
-HELP = """hivemind install [NAME] | update [NAME] | rollback NAME
+HELP = """hivemind setup | configure [--dry-run]
+         install [NAME] | update [NAME] | rollback NAME
          enable NAME | disable NAME | status | doctor
          client-config | profile-config | gateway-config | serve [--profile NAME] | workflow pr-fix
          NAME [ARGS...] | repolens-install [ARGS...]
 install uses locked commits. update builds current upstream HEAD locally.
-See components.json for names. No automatic client registration."""
+See components.json for names. Only setup and configure edit client settings."""
 
 
 def read(path, default=None):
@@ -249,6 +250,20 @@ def config(gateway, local=False):
 def main(action="help", *args):
     if action in ("help", "--help", "-h"):
         print(HELP)
+    elif action in ("setup", "configure"):
+        if args and not (action == "configure" and args == ("--dry-run",)):
+            raise ValueError(HELP)
+        if action == "setup":
+            for name in specs:
+                if not enabled(name):
+                    continue
+                try:
+                    command(active(name))
+                except ValueError:
+                    change("install", name)
+        python = command(active("gateway"))[0]
+        return subprocess.call([python, str(ROOT / "autoconfigure.py"), str(HOME),
+                                sys.executable, *args])
     elif action in ("install", "update", "enable", "disable", "rollback"):
         if len(args) > 1 or (not args and action not in ("install", "update")):
             raise ValueError(HELP)
@@ -327,7 +342,7 @@ if __name__ == "__main__":
     try:
         HOME.mkdir(parents=True, exist_ok=True, mode=0o700)
         with (HOME / ".lock").open("a") as handle:
-            if sys.argv[1:2] and sys.argv[1] in ("install", "update", "enable", "disable", "rollback"):
+            if sys.argv[1:2] and sys.argv[1] in ("setup", "configure", "install", "update", "enable", "disable", "rollback"):
                 lock(handle)
             specs, pins, state = read(MANIFEST), read(LOCK), read(STATE, {})
             sys.exit(main(*sys.argv[1:]))
