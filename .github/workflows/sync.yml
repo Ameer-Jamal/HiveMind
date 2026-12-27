@@ -1,0 +1,50 @@
+name: Sync upstream components
+on:
+  schedule:
+    - cron: '23 */4 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: verified-upstream-pins
+  cancel-in-progress: false
+jobs:
+  discover:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      pins: ${{ steps.scan.outputs.pins }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - id: scan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pins=$(python3 scripts/check_pins.py)
+          echo "pins=$pins" >> "$GITHUB_OUTPUT"
+  test:
+    needs: discover
+    if: needs.discover.outputs.pins != '{}'
+    uses: ./.github/workflows/ci.yml
+    with:
+      pins: ${{ needs.discover.outputs.pins }}
+  promote:
+    needs: [discover, test]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Publish only tested lockfile changes from the original base
+        env:
+          APPROVED: ${{ needs.discover.outputs.pins }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(python3 scripts/check_pins.py)" = "$APPROVED"
+          PINS="$APPROVED" python3 scripts/check_pins.py
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Advance verified upstream pins" -- components.lock.json
+          git push origin HEAD:main

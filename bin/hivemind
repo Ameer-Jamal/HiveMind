@@ -26,7 +26,8 @@ HOME = Path(os.getenv("HIVEMIND_HOME") or DEFAULT_HOME).expanduser().resolve()
 STATE = HOME / "state.json"
 MANIFEST = ROOT / "components.json"
 LOCK = ROOT / "components.lock.json"
-HELP = """hivemind setup | configure [--dry-run]
+HELP = """hivemind sync | auto-update on|off
+         setup | configure [--dry-run]
          install [NAME] | update [NAME] | rollback NAME
          enable NAME | disable NAME | status | doctor
          client-config | profile-config | gateway-config | serve [--profile NAME] | workflow pr-fix
@@ -198,6 +199,7 @@ def change(action, name):
         if not record.get("previous"):
             raise ValueError("no previous installation")
         command(record["previous"])
+        record["blocked"] = record["current"]["commit"]
         record["previous"], record["current"] = record["current"], record["previous"]
     else:
         if action != "enable" or not record.get("current"):
@@ -250,10 +252,23 @@ def config(gateway, local=False):
 def main(action="help", *args):
     if action in ("help", "--help", "-h"):
         print(HELP)
+    elif action == "auto-update" and args in (("on",), ("off",)):
+        marker = HOME / "auto-update"
+        marker.write_text(args[0])
+        if args[0] == "on":
+            os.utime(marker, (0, 0))
+    elif action == "sync":
+        sys.path.insert(0, str(ROOT))
+        import updates
+        return updates.sync(sys.modules[__name__], args == ("--auto",))
     elif action in ("setup", "configure"):
         if args and not (action == "configure" and args == ("--dry-run",)):
             raise ValueError(HELP)
         if action == "setup":
+            if not (HOME / "auto-update").exists():
+                marker = HOME / "auto-update"
+                marker.write_text("on")
+                os.utime(marker, (0, 0))
             for name in specs:
                 if not enabled(name):
                     continue
@@ -322,6 +337,13 @@ def main(action="help", *args):
             if not profile.is_file() or profile.is_symlink():
                 raise ValueError(f"missing or invalid local profile {args[1]}")
             argv.append(str(profile))
+        if (HOME / "auto-update").exists():
+            sys.path.insert(0, str(ROOT))
+            import updates
+            try:
+                updates.schedule(sys.modules[__name__])
+            except OSError:
+                print("Unable to schedule update", file=sys.stderr)
         return launch(argv)
     elif action == "workflow" and args == ("pr-fix",):
         sys.stdout.buffer.write((ROOT / "workflows/pr-fix.md").read_bytes() + b"\n")
@@ -342,7 +364,7 @@ if __name__ == "__main__":
     try:
         HOME.mkdir(parents=True, exist_ok=True, mode=0o700)
         with (HOME / ".lock").open("a") as handle:
-            if sys.argv[1:2] and sys.argv[1] in ("setup", "configure", "install", "update", "enable", "disable", "rollback"):
+            if sys.argv[1:2] and sys.argv[1] in ("sync", "auto-update", "setup", "configure", "install", "update", "enable", "disable", "rollback"):
                 lock(handle)
             specs, pins, state = read(MANIFEST), read(LOCK), read(STATE, {})
             sys.exit(main(*sys.argv[1:]))

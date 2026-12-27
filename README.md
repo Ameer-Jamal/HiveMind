@@ -127,6 +127,36 @@ To expose selected RepoLens reads on stdio, put an array like
 `$HIVEMIND_HOME/repositories.json`. RepoLens must already have access.
 Use the upstream setup guides to configure providers.
 
+## Automatic updates
+
+Run the one-command installer once on each machine with an older HiveMind.
+Setup enables background checks. On the first local MCP start each day,
+HiveMind checks for updates without blocking the chat. New sessions use
+verified builds. Existing processes keep running their original versions.
+No always-on service or remote access to your computer is needed.
+
+- Every four hours GitHub Actions compares public upstream default branches
+  against the lockfile. Memory, Dispatch, Snooze, RepoLens and SSM Bridge
+  need successful push CI on the exact commit. HiveMind tests the candidate
+  pins together and publishes only the lockfile if all checks pass and
+  nothing changed while testing. A failure holds the batch for the next run.
+- The gateway upstream is private. Machines with Git access check its HEAD
+  locally and run the patched gateway tests before switching. Other machines
+  retain the published snapshot. No private source is published.
+- Machines only update installed, enabled components. Standard profile
+  launches can use the managed copy after tool schema checks. Custom launch
+  commands stay independent. Changes to approved tool lists require separate
+  review. SSM Bridge remains optional.
+- Builds happen in new folders. Failed checks preserve the installed version.
+  Failed activation checks restore the previous pointer and quarantine the
+  revision. Later daily startup failures trigger rollback if the old version
+  still passes. This covers launch and MCP compatibility, not every behavior
+  or external service failure. User data and completed actions are never
+  rolled back or replayed.
+- Use `hivemind sync` to check now, `hivemind auto-update off` to pause and
+  `hivemind auto-update on` to resume. Automatic checks log to `updates.log`
+  in the data directory. The manager itself still upgrades via the installer.
+
 ## Managing versions
 
 ```sh

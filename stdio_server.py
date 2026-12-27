@@ -50,6 +50,13 @@ async def main():
         profile = json.loads(Path(sys.argv[2]).read_text(encoding="utf-8"))
         if not isinstance(profile.get("servers"), dict) or not profile["servers"]:
             raise ValueError("Profile needs a nonempty servers object")
+        path = Path(sys.argv[2])
+        state = json.loads((path.parent.parent / "state.json").read_text(encoding="utf-8"))
+        for name, record in state.items():
+            key = {"dispatch": "agent-dispatcher", "memory": "agent-memory"}.get(name, name)
+            override = (record.get("current") or {}).get("profiles", {}).get(path.name)
+            if override and profile["servers"].get(key) == override["source"]:
+                profile["servers"][key] = override["command"]
         native = [NativeBackend(name, spec) for name, spec in profile["servers"].items()]
     add_workflows(server)
     async with stdio_server() as (reader, writer):

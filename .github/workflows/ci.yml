@@ -1,5 +1,15 @@
 name: HiveMind integration
-on: [push, pull_request, workflow_dispatch]
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      pins:
+        type: string
+        default: '{}'
+env:
+  CANDIDATES: ${{ inputs.pins || '{}' }}
 permissions:
   contents: read
 jobs:
@@ -12,9 +22,15 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - if: env.CANDIDATES != '{}'
+        env:
+          PINS: ${{ env.CANDIDATES }}
+        run: python scripts/check_pins.py
       - run: python -m unittest discover -s tests -v
       - run: git diff --check
   gateway:
@@ -30,9 +46,15 @@ jobs:
       PYTHONUTF8: "1"
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - if: env.CANDIDATES != '{}'
+        env:
+          PINS: ${{ env.CANDIDATES }}
+        run: python scripts/check_pins.py
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 22
@@ -50,6 +72,10 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python bin/hivemind repolens --help
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Exercise component MCP handshakes
+        env:
+          CANDIDATES: '${{ inputs.pins || ''["memory","repolens","dispatch","snooze","ssm"]'' }}'
+        run: python scripts/probe_updates.py
       # The upstream gateway test suite is only maintained for POSIX.
       - if: runner.os != 'Windows'
         run: |
