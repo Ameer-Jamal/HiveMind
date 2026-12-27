@@ -1,4 +1,4 @@
-# ![HiveMind](docs/assets/hivemind.jpeg)
+![HiveMind](https://raw.githubusercontent.com/Ameer-Jamal/HiveMind/main/docs/assets/hivemind.jpeg)
 
 One local MCP entry point for independently released coding tools. HiveMind
 installs pinned Git commits, discovers approved tools on demand, and provides
@@ -55,7 +55,7 @@ See [platform support](#platform-support) for Windows limitations.
 
 ## How tool discovery works
 
-![search_tools and call_tool connect through the local gateway to RepoLens, Dispatch, Snooze and Memory](docs/assets/discovery.svg)
+![search_tools and call_tool connect through the local gateway to RepoLens, Dispatch, Snooze and Memory](https://raw.githubusercontent.com/Ameer-Jamal/HiveMind/main/docs/assets/discovery.png)
 
 RepoLens CI status requires an explicitly selected repository.
 
