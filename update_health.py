@@ -8,7 +8,9 @@ from autoconfigure import inspect_server
 
 async def check(request):
     if request.get("combined"):
-        await inspect_server(request["combined"], combined=True)
+        actual = await inspect_server(request["combined"], combined=True)
+        if not set(request.get("tools", [])) <= actual.keys():
+            raise ValueError("Combined profile lost registered tools")
         return
     after = await inspect_server(request["after"])
     if request.get("before"):

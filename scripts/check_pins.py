@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import re
 import sys
+import urllib.error
 import urllib.request
 
 CHECKS = {"memory": "Tests", "dispatch": "CI", "snooze": "CI", "repolens": "CI", "ssm": "Tests"}
@@ -12,8 +13,15 @@ LOCK = Path("components.lock.json")
 
 def api(path):
     headers = {"Authorization": "Bearer " + os.environ["GH_TOKEN"]}
-    with urllib.request.urlopen(urllib.request.Request("https://api.github.com/repos/" + path,
-                                                        headers=headers), timeout=25) as response:
+    url = "https://api.github.com/repos/" + path
+    try:
+        response = urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=25)
+    except urllib.error.HTTPError as error:
+        if error.code not in (403, 404):
+            raise
+        # The workflow token may be limited to HiveMind. Only query public repos.
+        response = urllib.request.urlopen(url, timeout=25)
+    with response:
         return json.load(response)
 
 
@@ -41,6 +49,7 @@ def discover():
         except (OSError, ValueError, KeyError) as exc:
             print(name, type(exc).__name__, file=sys.stderr)
             continue
+        print(name, "eligible" if sha else "no approved change", file=sys.stderr)
         if sha:
             changes[name] = sha
     return changes

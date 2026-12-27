@@ -32,6 +32,15 @@ class SyncTests(unittest.TestCase):
     def advance(self, test):
         return updates.advance(self.record, "new", lambda ref: {"commit": ref}, test, self.save)
 
+    def test_managed_node_profile_keeps_options_and_absolute_command(self):
+        manager = Mock()
+        manager.command.return_value = ["node", "/app/agent-memory.mjs"]
+        with patch("updates.shutil.which", return_value="/bin/node"):
+            spec = updates.native_spec(manager, "memory", {}, {
+                "args": ["/old/agent-memory.mjs", "mcp", "--allow-write"]})
+        self.assertEqual(spec["command"], "/bin/node")
+        self.assertEqual(spec["args"], ["/app/agent-memory.mjs", "mcp", "--allow-write"])
+
     def test_rejected_before_activation(self):
         with self.assertRaises(ValueError):
             self.advance(Mock(side_effect=ValueError))

@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -68,7 +69,7 @@ def native_spec(m, name, entry, spec):
     elif args != entry["args"]:
         return None
     cmd = m.command(entry)
-    return dict(spec, command=cmd[0], args=cmd[1:] + args, env=env)
+    return dict(spec, command=shutil.which(cmd[0]) or cmd[0], args=cmd[1:] + args, env=env)
 
 
 def probe(m, python, **payload):
@@ -114,16 +115,33 @@ def validate(m, name, new, old):
             managed[path.name] = {"source": spec, "command": after}
         new["profiles"] = managed
         new["profile_digest"] = profile_digest(m.HOME)
-    discovery(m, name, new, python)
+    discovery(m, name, new, python, profiles=True)
 
 
-def discovery(m, name, new, python):
+def discovery(m, name, new, python, profiles=False):
     # Stage discovery without redirecting concurrent clients to an untested build.
     with tempfile.TemporaryDirectory(dir=m.HOME) as tmp:
         state = {**m.state, name: {**m.state[name], "current": new}}
         (Path(tmp) / "state.json").write_text(json.dumps(state), encoding="utf-8")
-        probe(m, python, combined=dict(command=sys.executable, args=[str(m.SELF), "serve"],
-                                       env={"HIVEMIND_HOME": tmp, "HIVEMIND_NO_UPDATE": "1"}))
+        env = {"HIVEMIND_HOME": tmp, "HIVEMIND_NO_UPDATE": "1"}
+        args = [str(m.SELF), "serve"]
+        probe(m, python, combined=dict(command=sys.executable, args=args, env=env))
+        if profiles:
+            seen = set()
+            for path in (m.HOME / "profiles").glob("*.json"):
+                if name != "gateway" and path.name not in new.get("profiles", {}):
+                    continue
+                data = path.read_bytes()
+                if data in seen:
+                    continue
+                seen.add(data)
+                target = Path(tmp) / "profiles" / path.name
+                target.parent.mkdir(exist_ok=True)
+                target.write_bytes(data)
+                required = [tool for spec in json.loads(data)["servers"].values()
+                            for tool in spec.get("tools", [])]
+                probe(m, python, combined=dict(command=sys.executable,
+                      args=args + ["--profile", path.stem], env=env), tools=required)
 
 
 def advance(record, ref, build, test, save, refresh=False):
@@ -169,6 +187,8 @@ def sync(m, automatic):
     if automatic and not due(m.HOME):
         return 0
     os.environ["GIT_TERMINAL_PROMPT"] = "0"
+    if automatic:
+        (m.HOME / "auto-update").touch()
     pins = revisions(m)
     failures = 0
     for name, ref in sorted(pins.items()):
